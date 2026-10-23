@@ -1,0 +1,40 @@
+# 預設所有檔案為 text（會自動轉換換行字元）
+* text=auto utf8
+
+# .NET 原始程式碼與文字設定檔
+*.cs       text eol=lf
+*.vb       text eol=lf
+*.fs       text eol=lf
+*.csproj   text eol=lf
+*.vbproj   text eol=lf
+*.fsproj   text eol=lf
+*.sln      text eol=crlf
+*.slnx     text eol=crlf
+*.props    text eol=lf
+*.targets  text eol=lf
+*.config   text eol=lf
+*.json     text eol=lf
+*.xml      text eol=lf
+*.md       text eol=lf
+*.yml      text eol=lf
+*.yaml     text eol=lf
+
+# 屬性與設定檔
+*.resx     text
+*.settings text
+
+# 二進位檔案（禁止 Git 自動轉換換行字元）
+*.dll      binary
+*.exe      binary
+*.pdb      binary
+*.nupkg    binary
+*.snupkg   binary
+*.png      binary
+*.jpg      binary
+*.jpeg     binary
+*.gif      binary
+*.ico      binary
+*.pdf      binary
+*.zip      binary
+*.tar      binary
+*.gz       binary

@@ -1,0 +1,40 @@
+# ADR 0004：用 Supabase Auth 加 Supabase DB，員工和角色放在自己的 employees 表
+
+- 狀態：Accepted
+- 日期：2026-10
+
+## Context
+
+MVP 要部署成公開 demo，需要登入。模板內建了自己簽的 JWT、refresh token 輪替、註冊和 permission-based 授權；規劃時決定把身分驗證交給外部供應商，不在自己的系統裡管密碼和 token。
+這是內部系統，「能登入」不等於「是員工」，員工要由組織事先登錄。
+
+## Decision
+
+- **供應商**：Supabase Auth，資料庫也一起放在 Supabase
+- **驗證 token**：Supabase 專案改用非對稱簽章金鑰（ES256 或 RS256）；JwtBearer 指向 `https://<ref>.supabase.co/auth/v1` 的 OIDC discovery，`aud` 是 `authenticated`
+- **帳號開通**：關閉公開註冊。員工帳號事先在 Supabase 建立，再 seed 到 `employees`
+- **員工資料**：`employees` 存 email、顯示名稱、角色，以及 Supabase 的使用者 id（JWT 的 `sub`）。第一次帶 token 呼叫時，用 JWT 的 email 找到對應的員工並寫入 `sub`，之後一律用 `sub` 對應。不加 FK 指向 `auth.users`
+- **授權**：token 驗證通過、但 `employees` 裡找不到的 Account，一律回 403。角色存在 `employees`，對應到模板的 permission 機制（實作 `PermissionProvider`），例如 Admin 才有 `rooms:manage`
+- **登入**：API 提供 `POST /auth/login`，在伺服器端代為呼叫 Supabase 的帳密登入，只回傳 access token，方便在 Scalar 裡操作。不做 refresh，過期就重新登入
+- **Data API**：資料表放在 `meeting` schema，並在 Supabase 專案設定裡關閉 Data API
+- **移除模板功能**：模板的 Register、Login、Refresh、`TokenProvider`、`PasswordHasher`、`refresh_tokens` 表都會拿掉，在 walking skeleton 階段處理
+
+## Considered Options
+
+| 方案 | 不採用的原因 |
+|---|---|
+| 模板內建的 JWT + refresh | refresh 輪替已經寫好了，但密碼和 token 就要自己管；選擇把身分驗證交給外部供應商 |
+| Neon Auth（Managed Better Auth） | token 只用 EdDSA（Ed25519），`Microsoft.IdentityModel` 8.23 不支援，要另外引入密碼學套件；效期只有 15 分鐘，也不支援自訂 claims |
+| Supabase Auth + Neon DB | 兩個平台的優點都拿到，但要管兩個平台，Supabase 專案也還是可能因為活動太少被暫停 |
+
+## Consequences
+
+**好處**
+- 不用自己管密碼雜湊和 token 簽發
+- `employees` 不依賴供應商的 schema，整合測試可以自己簽 JWT、覆寫 JwtBearer 的驗證設定，不用連 Supabase
+
+**代價**
+- Supabase 免費專案如果 7 天內活動太少會被暫停，要手動恢復；靠每天的 demo 重置維持活動
+- Supabase 依 IP 計算登入頻率限制，所有透過登入代理的訪客都會算在我們伺服器的 IP 上。demo 流量小，可以接受
+- 要拆掉模板的身分功能，之後模板的更新就不能直接套用到這部分
+- 如果資料表不小心放在 `public`、又沒開 RLS，任何拿到 anon key 的人都能直接讀寫；所以 `meeting` schema 和關閉 Data API 兩件事都要做

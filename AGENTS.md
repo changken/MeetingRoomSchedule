@@ -68,3 +68,65 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 ## 5. Response In Chinese, Write Code leave some comment in Chinese if necessary
 
 ## 6. This Project is ASP.NET 10 WebAPI + Vertical Slice Architecture Template
+
+---
+
+# 會議室預約系統（MeetingRoomSchedule）
+
+讓內部員工預約單一據點的會議室，系統負責防止時段重疊，並在沒人報到時把會議室釋放出來。作品集專案，MVP 會部署成公開 demo；只做 API，用 Scalar 操作。
+
+## 現況
+
+程式碼還是模板骨架：Todos、Users、Products 範例，以及模板內建的 JWT／refresh。下一步是 walking skeleton。下面的慣例都是**目標狀態**；碰到跟模板範例不一致的地方，以這一節和 ADR 為準。
+
+## 先讀這些
+
+- `GLOSSARY.md`：命名 entity、端點、測試、回應訊息之前先查。程式碼和文件一律用詞彙表的詞，不用它在 _Avoid_ 裡列出的詞
+- `docs/domain/examples.md`：規則語意以這份為準。動到 Booking 的任何規則前先讀，每個範例對應一個整合測試
+- `docs/domain/erd.md`：改 schema、寫 migration、寫 entity configuration 之前先讀
+- `docs/domain/context-map.md`：判斷一段程式碼屬於哪個 context、誰主導
+- `docs/adr/`：0001 用 exclusion constraint 防重疊、0002 EF migrations 加 raw SQL、0003 未報到釋放的方式、0004 Supabase Auth、0005 冪等回傳原本那筆。改變相關做法前先讀對應的 ADR
+
+## 分工
+
+- **人主導**：Booking 的寫入路徑，也就是建立、取消、改期、報到、未報到釋放（`Features/Bookings/`）。AI 在這裡只寫測試骨架、列邊界案例、找反例、做 review；只有任務明確要求時才寫實作
+- **AI 產生**：Booking 的查詢（找空房、Room Schedule、我的預約）、Room Catalog CRUD、Identity 整合、Demo Operations、seed、文件草稿
+- 規則語意不確定時，停下來問，不要猜
+
+## Core 不變條件
+
+- 同一間 Room 的 Active Booking 不能重疊，這只靠 DB 的 exclusion constraint 保證；捕捉 23P01，再查一次衝突的 Booking，回 409 並附上它（ADR 0001）
+- Period 一律是半開區間 `[start, end)`；DB 用 `tstzrange`／`timestamptz` 存 UTC；開放時間用 Asia/Taipei 判斷；「現在」一律來自 `IDateTimeProvider`
+- 建立和改期時，在同一個交易裡依序：用 `FOR SHARE` 鎖住 Room 並確認它是啟用的、釋放該 Room 已逾時的 Booking、寫入；停用 Room 和調整容量時用 `FOR UPDATE`（ADR 0003、context-map）
+- 報到、取消和釋放都是 `WHERE status = 'confirmed'` 的條件式 UPDATE，三者用同一個截止點（開始後 15 分鐘）互斥：報到和取消要在截止前，釋放要在截止後；取消時先執行釋放，過了截止點就回 409「預約已被釋放」
+- 改期是對同一筆 Booking 的一次 UPDATE，保留同一個 Id
+- 建立 Booking 的冪等存在 DB，跟建立寫在同一個交易，重試時回傳原本那一筆（ADR 0005）。這個端點不套用模板的 `IdempotencyFilter`
+- token 驗證通過、但 `employees` 裡找不到的 Account，一律回 403；Admin 權限透過 `PermissionProvider` 從 `employees.role` 取得
+
+## 偏離模板的地方
+
+- 資料表放在 `meeting` schema（`Schemas.Default`），Supabase 的 Data API 要關閉
+- 身分驗證用 Supabase Auth，模板的 Register、Login、Refresh、`TokenProvider`、`PasswordHasher` 都會移除（ADR 0004）
+- EF 表達不了的約束，寫在 migration 的 `migrationBuilder.Sql()`，並用中文註解標出對應的不變條件（ADR 0002）
+- `ErrorType` 要補上 Forbidden（403）和 Unprocessable（422）：403 是不是員工、不是本人或不是管理員；422 是違反依賴現有資料的規則，例如超過容量、Room 已停用
+
+## 測試
+
+- 單元測試用 EF InMemory，不會執行 exclusion constraint 和列鎖。所以重疊、併發、狀態轉換互斥的規則，一律寫成整合測試（Testcontainers）
+- 整合測試自己簽 JWT、覆寫 JwtBearer 的驗證設定，不連 Supabase；Testcontainers 用的 PostgreSQL 主版本要跟 Supabase 專案一致
+- 測試方法名稱用中文描述行為，例如 `時段相接不算重疊`
+- 新功能先寫一個會失敗的整合測試，再寫實作；完成的標準是 `dotnet build` 沒有警告、`dotnet test` 全部通過
+
+## Agent skills
+
+### Issue tracker
+
+Issue 和 spec 放在自架 Forgejo（git.home.changken.net）的 Issues，用 `fj` CLI 操作。見 `docs/agents/issue-tracker.md`。
+
+### Triage labels
+
+使用預設的五個標籤：needs-triage、needs-info、ready-for-agent、ready-for-human、wontfix。見 `docs/agents/triage-labels.md`。
+
+### Domain docs
+
+單一 context：根目錄的 `GLOSSARY.md` 加上 `docs/adr/`。見 `docs/agents/domain.md`。

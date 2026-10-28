@@ -1,10 +1,8 @@
-using System.Text;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Microsoft.IdentityModel.Tokens;
 using MeetingRoomSchedule.Api.Authentication;
 using MeetingRoomSchedule.Api.Authorization;
 using MeetingRoomSchedule.Api.Common;
@@ -109,21 +107,19 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        // 以 Supabase 專案的 /auth/v1 為 authority，透過 OIDC discovery 取得非對稱公鑰（ADR 0004）
+        string supabaseUrl = configuration["Supabase:Url"]!.TrimEnd('/');
+
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(o =>
             {
-                o.RequireHttpsMetadata = false;
-                o.TokenValidationParameters = new TokenValidationParameters
-                {
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuration["Jwt:Secret"]!)),
-                    ValidIssuer = configuration["Jwt:Issuer"],
-                    ValidAudience = configuration["Jwt:Audience"],
-                    ClockSkew = TimeSpan.Zero
-                };
+                o.Authority = $"{supabaseUrl}/auth/v1";
+                o.Audience = "authenticated";
+                o.MapInboundClaims = false;
             });
 
         services.AddHttpContextAccessor();
-        services.AddScoped<IUserContext, UserContext>();
+        services.AddScoped<ICurrentEmployee, CurrentEmployeeProvider>();
 
         return services;
     }

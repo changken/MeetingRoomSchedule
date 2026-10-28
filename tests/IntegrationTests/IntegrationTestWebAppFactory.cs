@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using IntegrationTests.Clock;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -6,9 +7,12 @@ using MeetingRoomSchedule.Api.Common;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Protocols;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Testcontainers.PostgreSql;
 using MeetingRoomSchedule.Api;
 using MeetingRoomSchedule.Api.Database;
+using MeetingRoomSchedule.Api.Features.Employees;
 
 namespace IntegrationTests;
 
@@ -33,14 +37,39 @@ public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program
 
         builder.UseSetting("ConnectionStrings:Database", _dbContainer.GetConnectionString());
 
-        // Provide deterministic JWT settings so tokens can be issued and validated in tests.
-        builder.UseSetting("Jwt:Secret", "super-duper-secret-value-that-should-be-in-user-secrets");
-        builder.UseSetting("Jwt:Issuer", "clean-architecture");
-        builder.UseSetting("Jwt:Audience", "developers");
+        // 不連 Supabase：Supabase:Url 隨便給一個，OIDC discovery 改由下面的靜態設定取代
+        builder.UseSetting("Supabase:Url", "https://localhost");
+
+        // 覆寫 JwtBearer 的驗證設定，改用測試自己產生的非對稱金鑰
+        builder.ConfigureServices(services => services.PostConfigure<JwtBearerOptions>(
+            JwtBearerDefaults.AuthenticationScheme,
+            options =>
+            {
+                var configuration = new OpenIdConnectConfiguration { Issuer = TestJwt.Issuer };
+                configuration.SigningKeys.Add(TestJwt.ValidationKey);
+                options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
+            }));
 
         // Relax rate limiting so the test suite is not throttled.
         builder.UseSetting("RateLimiting:Global:PermitLimit", "100000");
         builder.UseSetting("RateLimiting:Authentication:PermitLimit", "100000");
+    }
+
+    /// <summary>直接在 DB 建立 Employee（測試資料）。</summary>
+    public async Task<Employee> CreateEmployeeAsync(
+        string email,
+        string displayName,
+        EmployeeRole role = EmployeeRole.Employee,
+        Guid? authUserId = null)
+    {
+        using IServiceScope scope = Services.CreateScope();
+        ApplicationDbContext dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        var employee = new Employee(Guid.NewGuid(), email, displayName, role, authUserId, DateTime.UtcNow);
+        dbContext.Employees.Add(employee);
+        await dbContext.SaveChangesAsync();
+
+        return employee;
     }
 
     public async Task InitializeAsync()

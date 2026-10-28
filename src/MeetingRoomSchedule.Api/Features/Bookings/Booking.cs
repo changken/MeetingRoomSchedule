@@ -67,3 +67,14 @@ public sealed class Booking : Entity
 
     public DateTime? ReleasedAt { get; init; }
 }
+
+public static class BookingErrors
+{
+    public static Error RoomDeactivated() => Error.Unprocessable(
+        "Bookings.RoomDeactivated",
+        "會議室已停用");
+
+    public static Error AttendeesExceedCapacity(int expectedAttendees, int capacity) => Error.Unprocessable(
+        "Bookings.AttendeesExceedCapacity",
+        $"預計人數 {expectedAttendees} 超過容量 {capacity}");
+}

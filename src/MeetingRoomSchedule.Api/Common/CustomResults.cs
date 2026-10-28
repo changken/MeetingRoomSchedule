@@ -67,6 +67,14 @@ public static class CustomResults
 
         static Dictionary<string, object?>? GetErrors(Result result)
         {
+            if (result.Error is ConflictError conflictError)
+            {
+                return new Dictionary<string, object?>
+                {
+                    { conflictError.ExtensionKey, conflictError.ExtensionValue }
+                };
+            }
+
             if (result.Error is not ValidationError validationError)
             {
                 return null;

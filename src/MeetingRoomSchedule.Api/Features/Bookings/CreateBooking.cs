@@ -7,7 +7,9 @@ using MeetingRoomSchedule.Api.Common.Endpoints;
 using MeetingRoomSchedule.Api.Common.Extensions;
 using MeetingRoomSchedule.Api.Common.Messaging;
 using MeetingRoomSchedule.Api.Database;
+using MeetingRoomSchedule.Api.Features.Employees;
 using MeetingRoomSchedule.Api.Features.Rooms;
+using Npgsql;
 
 namespace MeetingRoomSchedule.Api.Features.Bookings;
 
@@ -99,8 +101,37 @@ public static class CreateBooking
                 dateTimeProvider.UtcNow);
             dbContext.Set<Booking>().Add(booking);
 
-            await dbContext.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
+            try
+            {
+                await dbContext.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ExclusionViolation })
+            {
+                // 23P01：同一間 Room 的 Active Booking 時段重疊（ADR 0001）。交易已失敗，先回滾，
+                // 再用乾淨的 change tracker 查出搶到該時段的 Booking，一併回給呼叫端。
+                await transaction.RollbackAsync(cancellationToken);
+                dbContext.ChangeTracker.Clear();
+
+                ConflictingBooking? conflicting = await dbContext.Set<Booking>()
+                    .AsNoTracking()
+                    .Where(b => b.RoomId == room.Id
+                        && (b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.CheckedIn)
+                        && b.Period.Overlaps(booking.Period))
+                    .Join(
+                        dbContext.Set<Employee>(),
+                        b => b.OrganizerId,
+                        e => e.Id,
+                        (b, e) => new ConflictingBooking(
+                            b.Id,
+                            b.Period.LowerBound,
+                            b.Period.UpperBound,
+                            b.Subject,
+                            new ConflictingOrganizer(e.Id, e.DisplayName)))
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                return Result.Failure<Response>(BookingErrors.Overlap(conflicting));
+            }
 
             // 回應只靠 Booking 本身與其關聯資料組出，之後冪等重放才能從 DB 重建（ADR 0005）
             return new Response(

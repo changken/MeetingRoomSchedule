@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using MeetingRoomSchedule.Api.Common;
 using MeetingRoomSchedule.Api.Features.Employees;
+using MeetingRoomSchedule.Api.Features.Equipment;
 
 namespace MeetingRoomSchedule.Api.Database;
 
@@ -10,6 +11,8 @@ public sealed class ApplicationDbContext(
     : DbContext(options)
 {
     public DbSet<Employee> Employees => Set<Employee>();
+
+    public DbSet<Equipment> Equipment => Set<Equipment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

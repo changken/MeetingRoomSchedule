@@ -69,6 +69,33 @@ namespace MeetingRoomSchedule.Database.Migrations
                             t.HasCheckConstraint("ck_employees_role", "role IN ('employee', 'admin')");
                         });
                 });
+
+            modelBuilder.Entity("MeetingRoomSchedule.Api.Features.Equipment.Equipment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_equipment");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_equipment_code");
+
+                    b.ToTable("equipment", "meeting");
+                });
 #pragma warning restore 612, 618
         }
     }

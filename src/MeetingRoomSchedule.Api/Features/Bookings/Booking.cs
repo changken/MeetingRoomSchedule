@@ -68,11 +68,26 @@ public sealed class Booking : Entity
     public DateTime? ReleasedAt { get; init; }
 }
 
+/// <summary>409 回應附上的衝突 Booking：Period、Subject、Organizer。</summary>
+public sealed record ConflictingBooking(
+    Guid Id,
+    DateTimeOffset Start,
+    DateTimeOffset End,
+    string Subject,
+    ConflictingOrganizer Organizer);
+
+public sealed record ConflictingOrganizer(Guid Id, string DisplayName);
+
 public static class BookingErrors
 {
     public static Error RoomDeactivated() => Error.Unprocessable(
         "Bookings.RoomDeactivated",
         "會議室已停用");
+
+    /// <summary>時段重疊（DB exclusion constraint 擋下）；conflicting 為搶到該時段的 Booking，查不到時為 null。</summary>
+    public static Error Overlap(ConflictingBooking? conflicting) => conflicting is null
+        ? Error.Conflict("Bookings.Overlap", "該時段已被預約")
+        : new ConflictError("Bookings.Overlap", "該時段已被預約", "conflictingBooking", conflicting);
 
     public static Error AttendeesExceedCapacity(int expectedAttendees, int capacity) => Error.Unprocessable(
         "Bookings.AttendeesExceedCapacity",

@@ -77,4 +77,8 @@ public static class BookingErrors
     public static Error AttendeesExceedCapacity(int expectedAttendees, int capacity) => Error.Unprocessable(
         "Bookings.AttendeesExceedCapacity",
         $"預計人數 {expectedAttendees} 超過容量 {capacity}");
+
+    public static Error IdempotencyKeyConflict() => Error.Unprocessable(
+        "Bookings.IdempotencyKeyConflict",
+        "Idempotency-Key 已用於不同的請求");
 }

@@ -18,6 +18,14 @@ public sealed class Room : Entity
         UpdatedAt = createdAt;
     }
 
+    /// <summary>修改名稱和 Capacity，同時更新 UpdatedAt。</summary>
+    public void Update(string name, int capacity, DateTime updatedAt)
+    {
+        Name = name;
+        Capacity = capacity;
+        UpdatedAt = updatedAt;
+    }
+
     public Guid Id { get; private set; }
 
     public string Name { get; private set; } = string.Empty;

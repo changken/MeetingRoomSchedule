@@ -14,7 +14,7 @@ internal sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
         builder.HasKey(e => e.Id);
 
         builder.Property(e => e.Email).IsRequired();
-        builder.HasIndex(e => e.Email).IsUnique();
+        // email 的唯一性在 migration 用 lower(email) 的 unique index 保證（EF 表達不了）
 
         builder.Property(e => e.DisplayName).IsRequired();
 

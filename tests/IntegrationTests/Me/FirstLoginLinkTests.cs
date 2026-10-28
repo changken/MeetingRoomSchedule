@@ -67,4 +67,35 @@ public sealed class FirstLoginLinkTests(IntegrationTestWebAppFactory factory) : 
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await _factory.GetEmployeeAsync(alice.Id)).AuthUserId.ShouldBe(ownerSub);
     }
+
+    [Fact]
+    public async Task 兩個不同sub同時第一次登入同一個email_只有一個連結成功_另一個回403()
+    {
+        Employee alice = await _factory.CreateEmployeeAsync("race-alice@example.com", "Alice");
+        var subA = Guid.NewGuid();
+        var subB = Guid.NewGuid();
+
+        HttpClient clientA = _factory.CreateClient();
+        clientA.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", TestJwt.Create(subA, "race-alice@example.com"));
+        HttpClient clientB = _factory.CreateClient();
+        clientB.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", TestJwt.Create(subB, "race-alice@example.com"));
+
+        HttpResponseMessage[] responses = await Task.WhenAll(clientA.GetAsync("/me"), clientB.GetAsync("/me"));
+
+        responses.Select(r => r.StatusCode).OrderBy(c => c)
+            .ShouldBe([HttpStatusCode.OK, HttpStatusCode.Forbidden]);
+        Guid? linked = (await _factory.GetEmployeeAsync(alice.Id)).AuthUserId;
+        linked.ShouldBeOneOf(subA, subB);
+    }
+
+    [Fact]
+    public async Task email只差大小寫的兩個Employee_資料庫拒絕第二筆()
+    {
+        await _factory.CreateEmployeeAsync("dup-alice@example.com", "Alice");
+
+        await Should.ThrowAsync<Microsoft.EntityFrameworkCore.DbUpdateException>(
+            () => _factory.CreateEmployeeAsync("Dup-Alice@Example.com", "Alice2"));
+    }
 }

@@ -60,10 +60,6 @@ namespace MeetingRoomSchedule.Database.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_employees_auth_user_id");
 
-                    b.HasIndex("Email")
-                        .IsUnique()
-                        .HasDatabaseName("ix_employees_email");
-
                     b.ToTable("employees", "meeting", t =>
                         {
                             t.HasCheckConstraint("ck_employees_role", "role IN ('employee', 'admin')");

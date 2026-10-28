@@ -43,8 +43,21 @@ internal sealed class CurrentEmployeeProvider(
                 return null;
             }
 
-            employee.LinkAuthUser(authUserId);
-            await dbContext.SaveChangesAsync(cancellationToken);
+            // 條件式 UPDATE：同時有兩個 sub 搶同一筆時，只有第一個連結得到，不會互相覆蓋
+            int linked = await dbContext.Employees
+                .Where(e => e.Id == employee.Id && e.AuthUserId == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(e => e.AuthUserId, authUserId), cancellationToken);
+            if (linked == 0)
+            {
+                // 輸了：重新用 sub 找；找不到代表這筆已被別的 sub 連結，回 null（403）
+                employee = await dbContext.Employees
+                    .AsNoTracking()
+                    .SingleOrDefaultAsync(e => e.AuthUserId == authUserId, cancellationToken);
+                if (employee is null)
+                {
+                    return null;
+                }
+            }
         }
 
         return new CurrentEmployee(employee.Id, employee.Email, employee.DisplayName, employee.Role);

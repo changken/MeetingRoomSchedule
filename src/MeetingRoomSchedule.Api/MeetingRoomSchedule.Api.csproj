@@ -12,9 +12,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Include="db\MeetingRoomSchedule.sqlite" />
-    <Compile Remove="Controllers\HomeController.cs" />
-    <None Include="Controllers\HomeController.cs" />
   </ItemGroup>
 
   <ItemGroup>

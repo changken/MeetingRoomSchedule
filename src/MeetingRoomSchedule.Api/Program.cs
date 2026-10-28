@@ -8,45 +8,6 @@ using MeetingRoomSchedule.Api;
 using MeetingRoomSchedule.Api.Common.Endpoints;
 using MeetingRoomSchedule.Api.Common.Extensions;
 
-//using MeetingRoomSchedule.Api.Endpoints;
-//using MeetingRoomSchedule.Api.Products;
-
-/*var builder = WebApplication.CreateBuilder(args);
-
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
-
-builder.Services.AddEndpointsApiExplorer();
-
-builder.Services.AddEndpoints();
-
-builder.Services.AddControllers();
-
-builder.Services.AddValidatorsFromAssembly(typeof(Program).Assembly);
-
-builder.Services.AddSqlite<AppDbContext>(
-    builder.Configuration.GetConnectionString("DefaultConnection")
-);
-
-var app = builder.Build();
-
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-    app.MapScalarApiReference();
-}
-
-app.MapControllers();
-
-app.UseHttpsRedirection();
-
-app.MapEndpoints();
-
-app.Run();*/
-
-
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 //builder.Host.UseSerilog((context, loggerConfig) => loggerConfig.ReadFrom.Configuration(context.Configuration));

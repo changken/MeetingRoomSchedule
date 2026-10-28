@@ -60,6 +60,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Web.Api.UnitTests" />
+    <InternalsVisibleTo Include="UnitTests" />
     <InternalsVisibleTo Include="IntegrationTests" />
     <InternalsVisibleTo Include="ArchitectureTests" />
   </ItemGroup>

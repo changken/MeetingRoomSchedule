@@ -126,7 +126,14 @@ public static class DependencyInjection
 
     private static IServiceCollection AddAuthorizationInternal(this IServiceCollection services)
     {
-        services.AddAuthorization();
+        // 預設 policy：已登入且是 Employee；已登入但不是 Employee 回 403，沒帶 token 仍是 401
+        services.AddAuthorization(options =>
+            options.DefaultPolicy = new AuthorizationPolicyBuilder()
+                .RequireAuthenticatedUser()
+                .AddRequirements(new EmployeeRequirement())
+                .Build());
+
+        services.AddTransient<IAuthorizationHandler, EmployeeAuthorizationHandler>();
 
         services.AddScoped<PermissionProvider>();
 

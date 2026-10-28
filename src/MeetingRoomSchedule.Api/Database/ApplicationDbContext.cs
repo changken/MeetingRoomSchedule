@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MeetingRoomSchedule.Api.Common;
+using MeetingRoomSchedule.Api.Features.Bookings;
 using MeetingRoomSchedule.Api.Features.Employees;
 using MeetingRoomSchedule.Api.Features.Rooms;
 using MeetingRoomSchedule.Api.Features.Equipment;
@@ -15,6 +16,9 @@ public sealed class ApplicationDbContext(
 
     public DbSet<Room> Rooms => Set<Room>();
     public DbSet<Equipment> Equipment => Set<Equipment>();
+
+    public DbSet<Booking> Bookings => Set<Booking>();
+    public DbSet<IdempotencyKey> IdempotencyKeys => Set<IdempotencyKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

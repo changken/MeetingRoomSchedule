@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+using NpgsqlTypes;
 
 #nullable disable
 
@@ -22,6 +23,115 @@ namespace MeetingRoomSchedule.Database.Migrations
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("MeetingRoomSchedule.Api.Features.Bookings.Booking", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CancelReason")
+                        .HasColumnType("text")
+                        .HasColumnName("cancel_reason");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<Guid?>("CancelledBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cancelled_by");
+
+                    b.Property<DateTime?>("CheckedInAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_in_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("ExpectedAttendees")
+                        .HasColumnType("integer")
+                        .HasColumnName("expected_attendees");
+
+                    b.Property<Guid>("OrganizerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organizer_id");
+
+                    b.Property<NpgsqlRange<DateTime>>("Period")
+                        .HasColumnType("tstzrange")
+                        .HasColumnName("period");
+
+                    b.Property<DateTime?>("ReleasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("released_at");
+
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("room_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("subject");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bookings");
+
+                    b.HasIndex("CancelledBy")
+                        .HasDatabaseName("ix_bookings_cancelled_by");
+
+                    b.HasIndex("OrganizerId")
+                        .HasDatabaseName("ix_bookings_organizer_id");
+
+                    b.HasIndex("RoomId")
+                        .HasDatabaseName("ix_bookings_room_id");
+
+                    b.ToTable("bookings", "meeting", t =>
+                        {
+                            t.HasCheckConstraint("ck_bookings_expected_attendees", "expected_attendees > 0");
+
+                            t.HasCheckConstraint("ck_bookings_status", "status IN ('confirmed', 'checked_in', 'cancelled', 'released')");
+                        });
+                });
+
+            modelBuilder.Entity("MeetingRoomSchedule.Api.Features.Bookings.IdempotencyKey", b =>
+                {
+                    b.Property<Guid>("OrganizerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organizer_id");
+
+                    b.Property<string>("Key")
+                        .HasColumnType("text")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("booking_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("request_hash");
+
+                    b.HasKey("OrganizerId", "Key")
+                        .HasName("pk_idempotency_keys");
+
+                    b.HasIndex("BookingId")
+                        .HasDatabaseName("ix_idempotency_keys_booking_id");
+
+                    b.ToTable("idempotency_keys", "meeting");
+                });
 
             modelBuilder.Entity("MeetingRoomSchedule.Api.Features.Employees.Employee", b =>
                 {
@@ -153,6 +263,46 @@ namespace MeetingRoomSchedule.Database.Migrations
                         .HasDatabaseName("ix_room_equipment_equipment_id");
 
                     b.ToTable("room_equipment", "meeting");
+                });
+
+            modelBuilder.Entity("MeetingRoomSchedule.Api.Features.Bookings.Booking", b =>
+                {
+                    b.HasOne("MeetingRoomSchedule.Api.Features.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("CancelledBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_bookings_employees_cancelled_by");
+
+                    b.HasOne("MeetingRoomSchedule.Api.Features.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bookings_employees_organizer_id");
+
+                    b.HasOne("MeetingRoomSchedule.Api.Features.Rooms.Room", null)
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bookings_rooms_room_id");
+                });
+
+            modelBuilder.Entity("MeetingRoomSchedule.Api.Features.Bookings.IdempotencyKey", b =>
+                {
+                    b.HasOne("MeetingRoomSchedule.Api.Features.Bookings.Booking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_idempotency_keys_bookings_booking_id");
+
+                    b.HasOne("MeetingRoomSchedule.Api.Features.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_idempotency_keys_employees_organizer_id");
                 });
 
             modelBuilder.Entity("MeetingRoomSchedule.Api.Features.Rooms.RoomEquipment", b =>

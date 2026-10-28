@@ -42,4 +42,7 @@ public sealed class Employee : Entity
     public Guid? AuthUserId { get; private set; }
 
     public DateTime CreatedAt { get; private set; }
+
+    /// <summary>第一次登入時記下 Supabase 的 sub（範例 10.2）。</summary>
+    public void LinkAuthUser(Guid authUserId) => AuthUserId = authUserId;
 }

@@ -50,4 +50,8 @@ public static class RoomErrors
     public static Error NameNotUnique(string name) => Error.Conflict(
         "Rooms.NameNotUnique",
         $"已有同名的 Room：{name}");
+
+    public static Error EquipmentCodesNotFound(IEnumerable<string> codes) => Error.Unprocessable(
+        "Rooms.EquipmentCodesNotFound",
+        $"找不到 Equipment 代碼：{string.Join("、", codes)}");
 }

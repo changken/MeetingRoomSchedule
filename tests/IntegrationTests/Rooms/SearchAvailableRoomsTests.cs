@@ -3,9 +3,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using MeetingRoomSchedule.Api.Database;
-using MeetingRoomSchedule.Api.Features.Bookings;
 using MeetingRoomSchedule.Api.Features.Employees;
 using MeetingRoomSchedule.Api.Features.Rooms;
+using IntegrationTests.Bookings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using EquipmentEntity = MeetingRoomSchedule.Api.Features.Equipment.Equipment;
@@ -67,11 +67,8 @@ public sealed class SearchAvailableRoomsTests(IntegrationTestWebAppFactory facto
 
     private async Task InsertBookingAsync(Guid roomId, DateTime start, DateTime end)
     {
-        using IServiceScope scope = _factory.Services.CreateScope();
-        ApplicationDbContext dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Employee organizer = await _factory.CreateEmployeeAsync($"{Guid.NewGuid():N}@example.com", "Bob", EmployeeRole.Employee);
-        dbContext.Set<Booking>().Add(new Booking(Guid.NewGuid(), roomId, organizer.Id, "面試", 2, start, end, Now));
-        await dbContext.SaveChangesAsync();
+        await _factory.InsertBookingAsync(roomId, organizer.Id, start, end, subject: "面試");
     }
 
     private async Task DeactivateRoomAsync(Guid roomId)

@@ -68,7 +68,7 @@ public sealed class CreateBookingIdempotencyTests(IntegrationTestWebAppFactory f
         JsonElement retryBody = await retry.Content.ReadFromJsonAsync<JsonElement>();
         retryBody.GetProperty("id").GetGuid().ShouldBe(firstBody.GetProperty("id").GetGuid());
         retryBody.GetProperty("subject").GetString().ShouldBe("週會");
-        retryBody.GetProperty("status").GetString().ShouldBe("Confirmed");
+        retryBody.GetProperty("status").GetString().ShouldBe("confirmed");
         retry.Headers.Location.ShouldBe(first.Headers.Location);
         (await CountBookingsAsync(roomId)).ShouldBe(1);
     }

@@ -87,9 +87,6 @@ namespace MeetingRoomSchedule.Database.Migrations
                     b.HasIndex("CancelledBy")
                         .HasDatabaseName("ix_bookings_cancelled_by");
 
-                    b.HasIndex("OrganizerId")
-                        .HasDatabaseName("ix_bookings_organizer_id");
-
                     b.HasIndex("RoomId")
                         .HasDatabaseName("ix_bookings_room_id");
 

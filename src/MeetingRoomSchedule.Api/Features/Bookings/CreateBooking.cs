@@ -167,7 +167,7 @@ public static class CreateBooking
                 booking.ExpectedAttendees,
                 command.Start,
                 command.End,
-                booking.Status.ToString());
+                booking.Status.ToText());
         }
 
         // 請求內容雜湊：用正規化後的欄位（UTC、去頭尾空白的 Subject），不含 key 本身
@@ -199,7 +199,7 @@ public static class CreateBooking
                 booking.ExpectedAttendees,
                 new DateTimeOffset(booking.Period.LowerBound, TimeSpan.Zero),
                 new DateTimeOffset(booking.Period.UpperBound, TimeSpan.Zero),
-                booking.Status.ToString());
+                booking.Status.ToText());
         }
     }
 

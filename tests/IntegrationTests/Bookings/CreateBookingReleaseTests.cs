@@ -34,7 +34,7 @@ public sealed class CreateBookingReleaseTests(IntegrationTestWebAppFactory facto
         Guid roomId = await _factory.CreateBookableRoomAsync(capacity: 8);
         (Employee bob, _) = await _factory.CreateEmployeeAndTokenAsync("Bob");
         (_, string carolToken) = await _factory.CreateEmployeeAndTokenAsync("Carol");
-        Guid bobBookingId = await _factory.InsertBookingAsync(roomId, bob.Id, "面試", BobStart, BobStart.AddHours(1));
+        Guid bobBookingId = await _factory.InsertBookingAsync(roomId, bob.Id, BobStart, BobStart.AddHours(1), subject: "面試");
         _factory.Clock.SetUtcNow(new DateTimeOffset(2026, 11, 3, 10, 15, 20, Taipei).UtcDateTime);
 
         HttpResponseMessage response = await HttpClient.PostBookingAsync(carolToken, roomId, Local(10, 30), Local(11, 0));
@@ -50,7 +50,7 @@ public sealed class CreateBookingReleaseTests(IntegrationTestWebAppFactory facto
         Guid roomId = await _factory.CreateBookableRoomAsync(capacity: 8);
         (Employee bob, _) = await _factory.CreateEmployeeAndTokenAsync("Bob");
         (_, string carolToken) = await _factory.CreateEmployeeAndTokenAsync("Carol");
-        Guid bobBookingId = await _factory.InsertBookingAsync(roomId, bob.Id, "面試", BobStart, BobStart.AddHours(1));
+        Guid bobBookingId = await _factory.InsertBookingAsync(roomId, bob.Id, BobStart, BobStart.AddHours(1), subject: "面試");
         _factory.Clock.SetUtcNow(new DateTimeOffset(2026, 11, 3, 10, 14, 59, Taipei).UtcDateTime);
 
         HttpResponseMessage response = await HttpClient.PostBookingAsync(carolToken, roomId, Local(10, 30), Local(11, 0));
@@ -66,7 +66,7 @@ public sealed class CreateBookingReleaseTests(IntegrationTestWebAppFactory facto
         Guid otherRoomId = await _factory.CreateBookableRoomAsync(capacity: 8);
         (Employee bob, _) = await _factory.CreateEmployeeAndTokenAsync("Bob");
         (_, string carolToken) = await _factory.CreateEmployeeAndTokenAsync("Carol");
-        Guid otherBookingId = await _factory.InsertBookingAsync(otherRoomId, bob.Id, "面試", BobStart, BobStart.AddHours(1));
+        Guid otherBookingId = await _factory.InsertBookingAsync(otherRoomId, bob.Id, BobStart, BobStart.AddHours(1), subject: "面試");
         _factory.Clock.SetUtcNow(new DateTimeOffset(2026, 11, 3, 10, 15, 20, Taipei).UtcDateTime);
 
         HttpResponseMessage response = await HttpClient.PostBookingAsync(carolToken, roomId, Local(10, 30), Local(11, 0));
@@ -82,7 +82,7 @@ public sealed class CreateBookingReleaseTests(IntegrationTestWebAppFactory facto
         Guid roomId = await _factory.CreateBookableRoomAsync(capacity: 8);
         (Employee bob, _) = await _factory.CreateEmployeeAndTokenAsync("Bob");
         (_, string aliceToken) = await _factory.CreateEmployeeAndTokenAsync("Alice");
-        Guid bobBookingId = await _factory.InsertBookingAsync(roomId, bob.Id, "面試", BobStart, BobStart.AddHours(1));
+        Guid bobBookingId = await _factory.InsertBookingAsync(roomId, bob.Id, BobStart, BobStart.AddHours(1), subject: "面試");
         _factory.Clock.SetUtcNow(new DateTimeOffset(2026, 11, 3, 10, 20, 0, Taipei).UtcDateTime);
 
         HttpResponseMessage rejected = await HttpClient.PostBookingAsync(aliceToken, roomId, Local(10, 15), Local(11, 0));

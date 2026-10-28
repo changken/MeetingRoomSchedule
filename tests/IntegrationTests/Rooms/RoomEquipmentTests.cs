@@ -150,4 +150,15 @@ public sealed class RoomEquipmentTests(IntegrationTestWebAppFactory factory) : B
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
+
+    [Fact]
+    public async Task 設定Room的Equipment時codes為null_回400()
+    {
+        await AuthenticateAsAsync(EmployeeRole.Admin);
+        Guid roomId = await CreateRoomAsync();
+
+        HttpResponseMessage response = await HttpClient.PutAsJsonAsync($"/rooms/{roomId}/equipment", new { codes = (string[]?)null });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
 }

@@ -1,4 +1,6 @@
+using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using MeetingRoomSchedule.Api.Authorization;
 using MeetingRoomSchedule.Api.Common;
 using MeetingRoomSchedule.Api.Common.Endpoints;
 using MeetingRoomSchedule.Api.Common.Extensions;
@@ -10,6 +12,15 @@ namespace MeetingRoomSchedule.Api.Features.Rooms;
 public static class SetRoomEquipment
 {
     public sealed record Command(Guid RoomId, IReadOnlyList<string> Codes) : ICommand;
+
+    internal sealed class Validator : AbstractValidator<Command>
+    {
+        public Validator()
+        {
+            // body 沒給 codes 時不能讓 handler 撞 NRE；空陣列是合法的（清空所有 Equipment）
+            RuleFor(c => c.Codes).NotNull();
+        }
+    }
 
     internal sealed class Handler(ApplicationDbContext dbContext) : ICommandHandler<Command>
     {
@@ -62,7 +73,7 @@ public static class SetRoomEquipment
                 return result.Match(Results.NoContent, CustomResults.Problem);
             })
             .WithTags("Rooms")
-            .RequireAuthorization("rooms:manage");
+            .RequireAuthorization(PermissionProvider.RoomsManage);
         }
     }
 }

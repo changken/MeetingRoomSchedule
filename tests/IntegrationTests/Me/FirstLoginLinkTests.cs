@@ -64,7 +64,7 @@ public sealed class FirstLoginLinkTests(IntegrationTestWebAppFactory factory) : 
 
         HttpResponseMessage response = await HttpClient.GetAsync("/me");
 
-        response.StatusCode.ShouldNotBe(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await _factory.GetEmployeeAsync(alice.Id)).AuthUserId.ShouldBe(ownerSub);
     }
 }

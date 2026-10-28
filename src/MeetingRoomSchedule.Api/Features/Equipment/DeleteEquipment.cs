@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using MeetingRoomSchedule.Api.Authorization;
 using MeetingRoomSchedule.Api.Common;
 using MeetingRoomSchedule.Api.Common.Endpoints;
 using MeetingRoomSchedule.Api.Common.Extensions;
@@ -49,7 +50,7 @@ public static class DeleteEquipment
                 return result.Match(Results.NoContent, CustomResults.Problem);
             })
             .WithTags("Equipment")
-            .RequireAuthorization("rooms:manage");
+            .RequireAuthorization(PermissionProvider.RoomsManage);
         }
     }
 }

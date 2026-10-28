@@ -33,10 +33,14 @@ public sealed class FakeClockTests(IntegrationTestWebAppFactory factory) : BaseI
         ResolveUtcNow().ShouldBe(later);
     }
 
-    // 前面的測試都改過時間；新測試開始時時鐘會被還原成預設值，不受影響
+    // 不依賴 xunit 的執行順序：同一個測試內先改時間，再用 BaseIntegrationTest 建構子裡的同一個還原動作，確認回到預設值
     [Fact]
-    public void 新測試開始時_時鐘是預設值而不是前一個測試設定的時間()
+    public void 改過時間後_Reset會把時鐘還原成預設值()
     {
+        _factory.Clock.SetUtcNow(new DateTime(2030, 5, 5, 5, 5, 5, DateTimeKind.Utc));
+
+        _factory.Clock.Reset();
+
         ResolveUtcNow().ShouldBe(FakeDateTimeProvider.DefaultUtcNow);
     }
 }

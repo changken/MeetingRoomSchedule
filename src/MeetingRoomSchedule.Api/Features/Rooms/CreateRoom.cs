@@ -1,6 +1,7 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using MeetingRoomSchedule.Api.Authorization;
 using MeetingRoomSchedule.Api.Common;
 using MeetingRoomSchedule.Api.Common.Endpoints;
 using MeetingRoomSchedule.Api.Common.Extensions;
@@ -65,7 +66,7 @@ public static class CreateRoom
                     CustomResults.Problem);
             })
             .WithTags("Rooms")
-            .RequireAuthorization("rooms:manage");
+            .RequireAuthorization(PermissionProvider.RoomsManage);
         }
     }
 }

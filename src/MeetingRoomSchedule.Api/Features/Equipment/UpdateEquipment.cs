@@ -1,5 +1,6 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using MeetingRoomSchedule.Api.Authorization;
 using MeetingRoomSchedule.Api.Common;
 using MeetingRoomSchedule.Api.Common.Endpoints;
 using MeetingRoomSchedule.Api.Common.Extensions;
@@ -59,7 +60,7 @@ public static class UpdateEquipment
                 return result.Match(Results.Ok, CustomResults.Problem);
             })
             .WithTags("Equipment")
-            .RequireAuthorization("rooms:manage");
+            .RequireAuthorization(PermissionProvider.RoomsManage);
         }
     }
 }

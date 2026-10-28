@@ -1,5 +1,9 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using IntegrationTests.Clock;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using MeetingRoomSchedule.Api.Common;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,8 +24,17 @@ public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program
         .WithPassword("postgres")
         .Build();
 
+    // 假時鐘：取代應用程式的 IDateTimeProvider，測試可設定任意 UTC 時間
+    public FakeDateTimeProvider Clock { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IDateTimeProvider>();
+            services.AddSingleton<IDateTimeProvider>(Clock);
+        });
+
         builder.UseSetting("ConnectionStrings:Database", _dbContainer.GetConnectionString());
 
         // 不連 Supabase：Supabase:Url 隨便給一個，OIDC discovery 改由下面的靜態設定取代

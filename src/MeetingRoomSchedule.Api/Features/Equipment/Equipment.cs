@@ -34,4 +34,8 @@ public static class EquipmentErrors
     public static Error CodeNotUnique(string code) => Error.Conflict(
         "Equipment.CodeNotUnique",
         $"Equipment 代碼 '{code}' 已存在");
+
+    public static Error InUse(Guid id) => Error.Conflict(
+        "Equipment.InUse",
+        $"Equipment '{id}' 還有 Room 在使用，不能刪除");
 }

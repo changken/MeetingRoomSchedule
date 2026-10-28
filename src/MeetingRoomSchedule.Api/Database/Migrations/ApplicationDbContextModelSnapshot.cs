@@ -139,6 +139,42 @@ namespace MeetingRoomSchedule.Database.Migrations
                             t.HasCheckConstraint("ck_rooms_capacity", "capacity > 0");
                         });
                 });
+
+            modelBuilder.Entity("MeetingRoomSchedule.Api.Features.Rooms.RoomEquipment", b =>
+                {
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("room_id");
+
+                    b.Property<Guid>("EquipmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("equipment_id");
+
+                    b.HasKey("RoomId", "EquipmentId")
+                        .HasName("pk_room_equipment");
+
+                    b.HasIndex("EquipmentId")
+                        .HasDatabaseName("ix_room_equipment_equipment_id");
+
+                    b.ToTable("room_equipment", "meeting");
+                });
+
+            modelBuilder.Entity("MeetingRoomSchedule.Api.Features.Rooms.RoomEquipment", b =>
+                {
+                    b.HasOne("MeetingRoomSchedule.Api.Features.Equipment.Equipment", null)
+                        .WithMany()
+                        .HasForeignKey("EquipmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_room_equipment_equipment_equipment_id");
+
+                    b.HasOne("MeetingRoomSchedule.Api.Features.Rooms.Room", null)
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_room_equipment_rooms_room_id");
+                });
 #pragma warning restore 612, 618
         }
     }

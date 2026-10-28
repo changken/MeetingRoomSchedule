@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using MeetingRoomSchedule.Api.Database;
+using MeetingRoomSchedule.Api.Features.Bookings;
 using MeetingRoomSchedule.Api.Features.Employees;
 using MeetingRoomSchedule.Api.Features.Rooms;
 using Microsoft.EntityFrameworkCore;
@@ -52,6 +53,8 @@ public sealed class ListRoomsTests(IntegrationTestWebAppFactory factory) : BaseI
         using (IServiceScope scope = _factory.Services.CreateScope())
         {
             ApplicationDbContext dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            // bookings 對 rooms 的 FK 是 Restrict，要先清 bookings（idempotency_keys 隨 booking cascade）
+            await dbContext.Set<Booking>().ExecuteDeleteAsync();
             await dbContext.Set<Room>().ExecuteDeleteAsync();
         }
         await AuthenticateAsAsync(EmployeeRole.Employee);

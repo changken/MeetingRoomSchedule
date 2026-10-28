@@ -17,13 +17,9 @@ public static class GetMe
     {
         public async Task<Result<Response>> Handle(Query query, CancellationToken cancellationToken)
         {
-            CurrentEmployee? employee = await currentEmployee.GetAsync(cancellationToken);
-
-            if (employee is null)
-            {
-                // 非 Employee 一律回 403 由後續 ticket（#13）以 authorization requirement 處理
-                return Result.Failure<Response>(Error.NotFound("Employees.NotFound", "找不到對應的 Employee"));
-            }
+            // 非 Employee 已在預設 policy 被擋成 403，這裡不會是 null
+            CurrentEmployee employee = await currentEmployee.GetAsync(cancellationToken)
+                ?? throw new InvalidOperationException("已通過 Employee 授權卻找不到 Employee");
 
             string role = employee.Role == EmployeeRole.Admin ? "admin" : "employee";
 

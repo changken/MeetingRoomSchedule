@@ -1,12 +1,15 @@
-﻿namespace MeetingRoomSchedule.Api.Authorization;
+﻿using MeetingRoomSchedule.Api.Authentication;
+using MeetingRoomSchedule.Api.Features.Employees;
 
-internal sealed class PermissionProvider
+namespace MeetingRoomSchedule.Api.Authorization;
+
+internal sealed class PermissionProvider(ICurrentEmployee currentEmployee)
 {
-    public Task<HashSet<string>> GetForUserIdAsync(Guid userId)
+    /// <summary>權限來自 employees.role；admin 才有 rooms:manage，其他 permission 之後的 spec 需要時再加。</summary>
+    public async Task<HashSet<string>> GetForCurrentEmployeeAsync(CancellationToken cancellationToken)
     {
-        // TODO: Here you'll implement your logic to fetch permissions.
-        HashSet<string> permissionsSet = [];
+        CurrentEmployee? employee = await currentEmployee.GetAsync(cancellationToken);
 
-        return Task.FromResult(permissionsSet);
+        return employee?.Role == EmployeeRole.Admin ? ["rooms:manage"] : [];
     }
 }

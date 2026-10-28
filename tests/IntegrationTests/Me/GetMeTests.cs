@@ -49,6 +49,17 @@ public sealed class GetMeTests(IntegrationTestWebAppFactory factory) : BaseInteg
     }
 
     [Fact]
+    public async Task Token有效但不是Employee_呼叫GetMe回403()
+    {
+        // 範例 10.1：employees 裡找不到對應的 Account
+        Authenticate(TestJwt.Create(Guid.NewGuid(), "stranger@example.com"));
+
+        HttpResponseMessage response = await HttpClient.GetAsync("/me");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task 簽章無效的token呼叫GetMe_回401()
     {
         var sub = Guid.NewGuid();

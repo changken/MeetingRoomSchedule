@@ -98,18 +98,9 @@ public static class GetMyBookings
                 b.ExpectedAttendees,
                 b.Period.LowerBound,
                 b.Period.UpperBound,
-                StatusText(b.Status),
+                b.Status.ToText(),
                 cancellation);
         }
-
-        private static string StatusText(BookingStatus status) => status switch
-        {
-            BookingStatus.Confirmed => "confirmed",
-            BookingStatus.CheckedIn => "checked_in",
-            BookingStatus.Cancelled => "cancelled",
-            BookingStatus.Released => "released",
-            _ => throw new ArgumentOutOfRangeException(nameof(status), status, null)
-        };
     }
 
     public sealed class Endpoint : IEndpoint

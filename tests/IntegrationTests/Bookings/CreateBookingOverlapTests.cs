@@ -74,9 +74,9 @@ public sealed class CreateBookingOverlapTests(IntegrationTestWebAppFactory facto
     }
 
     [Theory]
-    [InlineData("cancelled")]
-    [InlineData("released")]
-    public async Task 已取消或已釋放的Booking不佔位(string status)
+    [InlineData(BookingStatus.Cancelled)]
+    [InlineData(BookingStatus.Released)]
+    public async Task 已取消或已釋放的Booking不佔位(BookingStatus status)
     {
         // 範例 2.4
         _factory.Clock.SetUtcNow(ExampleNow);
@@ -84,9 +84,9 @@ public sealed class CreateBookingOverlapTests(IntegrationTestWebAppFactory facto
         (Employee bob, _) = await _factory.CreateEmployeeAndTokenAsync("Bob");
         (Employee dave, _) = await _factory.CreateEmployeeAndTokenAsync("Dave", EmployeeRole.Admin);
         (_, string aliceToken) = await _factory.CreateEmployeeAndTokenAsync("Alice");
-        bool cancelled = status == "cancelled";
+        bool cancelled = status == BookingStatus.Cancelled;
         await _factory.InsertBookingAsync(
-            roomId, bob.Id, "面試", ExampleStart.UtcDateTime, ExampleEnd.UtcDateTime, status,
+            roomId, bob.Id, ExampleStart.UtcDateTime, ExampleEnd.UtcDateTime, status, "面試",
             cancelledBy: cancelled ? dave.Id : null,
             cancelReason: cancelled ? "會議室維修" : null);
 

@@ -11,6 +11,28 @@ public enum BookingStatus
     Released = 3
 }
 
+/// <summary>BookingStatus 與 DB／API 共用的小寫文字（checked_in 含底線）互轉。</summary>
+public static class BookingStatusText
+{
+    public static string ToText(this BookingStatus status) => status switch
+    {
+        BookingStatus.Confirmed => "confirmed",
+        BookingStatus.CheckedIn => "checked_in",
+        BookingStatus.Cancelled => "cancelled",
+        BookingStatus.Released => "released",
+        _ => throw new ArgumentOutOfRangeException(nameof(status), status, null)
+    };
+
+    public static BookingStatus FromText(string text) => text switch
+    {
+        "confirmed" => BookingStatus.Confirmed,
+        "checked_in" => BookingStatus.CheckedIn,
+        "cancelled" => BookingStatus.Cancelled,
+        "released" => BookingStatus.Released,
+        _ => throw new ArgumentOutOfRangeException(nameof(text), text, null)
+    };
+}
+
 public sealed class Booking : Entity
 {
     private Booking()

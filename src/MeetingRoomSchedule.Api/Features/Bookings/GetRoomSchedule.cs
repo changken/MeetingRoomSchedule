@@ -60,7 +60,7 @@ public static class GetRoomSchedule
                     new SchedulePeriod(r.Period.LowerBound, r.Period.UpperBound),
                     r.Subject,
                     new ScheduleOrganizer(r.OrganizerId, r.DisplayName),
-                    r.Status.ToString()))
+                    r.Status.ToText()))
                 .ToList();
         }
     }

@@ -37,7 +37,7 @@ public sealed class CreateBookingTests(IntegrationTestWebAppFactory factory) : B
         body.GetProperty("expectedAttendees").GetInt32().ShouldBe(6);
         body.GetProperty("start").GetDateTimeOffset().ShouldBe(ExampleStart);
         body.GetProperty("end").GetDateTimeOffset().ShouldBe(ExampleEnd);
-        body.GetProperty("status").GetString().ShouldBe("Confirmed");
+        body.GetProperty("status").GetString().ShouldBe("confirmed");
 
         using IServiceScope scope = _factory.Services.CreateScope();
         ApplicationDbContext dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

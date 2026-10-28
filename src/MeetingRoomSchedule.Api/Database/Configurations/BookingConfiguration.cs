@@ -25,8 +25,8 @@ internal sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
 
         builder.Property(b => b.Status)
             .HasConversion(
-                status => ToText(status),
-                text => FromText(text))
+                status => status.ToText(),
+                text => BookingStatusText.FromText(text))
             .IsRequired();
 
         // Room 不提供刪除，有 Booking 紀錄的 Room 本來就刪不掉（ERD），所以不 cascade
@@ -34,20 +34,4 @@ internal sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
         builder.HasOne<Employee>().WithMany().HasForeignKey(b => b.OrganizerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Employee>().WithMany().HasForeignKey(b => b.CancelledBy).OnDelete(DeleteBehavior.Restrict);
     }
-
-    private static string ToText(BookingStatus status) => status switch
-    {
-        BookingStatus.CheckedIn => "checked_in",
-        BookingStatus.Cancelled => "cancelled",
-        BookingStatus.Released => "released",
-        _ => "confirmed"
-    };
-
-    private static BookingStatus FromText(string text) => text switch
-    {
-        "checked_in" => BookingStatus.CheckedIn,
-        "cancelled" => BookingStatus.Cancelled,
-        "released" => BookingStatus.Released,
-        _ => BookingStatus.Confirmed
-    };
 }

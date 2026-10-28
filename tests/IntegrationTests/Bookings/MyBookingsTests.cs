@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using MeetingRoomSchedule.Api.Features.Bookings;
 using MeetingRoomSchedule.Api.Features.Employees;
 using MeetingRoomSchedule.Api.Features.Rooms;
 
@@ -15,14 +16,16 @@ public sealed class MyBookingsTests(IntegrationTestWebAppFactory factory) : Base
     [Fact]
     public async Task 我的預約包含所有狀態_已取消的附上取消者與原因()
     {
-        (Employee carol, string token) = await _factory.CreateEmployeeWithTokenAsync("Carol");
-        (Employee dave, _) = await _factory.CreateEmployeeWithTokenAsync("Dave", EmployeeRole.Admin);
+        (Employee carol, string token) = await _factory.CreateEmployeeAndTokenAsync("Carol");
+        (Employee dave, _) = await _factory.CreateEmployeeAndTokenAsync("Dave", EmployeeRole.Admin);
         Room room = await _factory.CreateRoomAsync();
-        await _factory.InsertBookingAsync(room.Id, carol.Id, "確認", Ten, Ten.AddHours(1));
-        await _factory.InsertBookingAsync(room.Id, carol.Id, "已報到", Ten.AddDays(1), Ten.AddDays(1).AddHours(1), "checked_in");
-        await _factory.InsertBookingAsync(room.Id, carol.Id, "已取消", Ten.AddDays(2), Ten.AddDays(2).AddHours(1),
-            "cancelled", dave.Id, "會議室維修");
-        await _factory.InsertBookingAsync(room.Id, carol.Id, "已釋放", Ten.AddDays(3), Ten.AddDays(3).AddHours(1), "released");
+        await _factory.InsertBookingAsync(room.Id, carol.Id, Ten, Ten.AddHours(1), subject: "確認");
+        await _factory.InsertBookingAsync(room.Id, carol.Id, Ten.AddDays(1), Ten.AddDays(1).AddHours(1),
+            BookingStatus.CheckedIn, "已報到");
+        await _factory.InsertBookingAsync(room.Id, carol.Id, Ten.AddDays(2), Ten.AddDays(2).AddHours(1),
+            BookingStatus.Cancelled, "已取消", dave.Id, "會議室維修");
+        await _factory.InsertBookingAsync(room.Id, carol.Id, Ten.AddDays(3), Ten.AddDays(3).AddHours(1),
+            BookingStatus.Released, "已釋放");
         Authenticate(token);
 
         HttpResponseMessage response = await HttpClient.GetAsync("/bookings/mine");
@@ -49,11 +52,11 @@ public sealed class MyBookingsTests(IntegrationTestWebAppFactory factory) : Base
     [Fact]
     public async Task 只列出自己擔任Organizer的預約()
     {
-        (Employee alice, string aliceToken) = await _factory.CreateEmployeeWithTokenAsync("Alice");
-        (Employee bob, _) = await _factory.CreateEmployeeWithTokenAsync("Bob");
+        (Employee alice, string aliceToken) = await _factory.CreateEmployeeAndTokenAsync("Alice");
+        (Employee bob, _) = await _factory.CreateEmployeeAndTokenAsync("Bob");
         Room room = await _factory.CreateRoomAsync();
-        await _factory.InsertBookingAsync(room.Id, alice.Id, "Alice 的", Ten, Ten.AddHours(1));
-        await _factory.InsertBookingAsync(room.Id, bob.Id, "Bob 的", Ten.AddHours(2), Ten.AddHours(3));
+        await _factory.InsertBookingAsync(room.Id, alice.Id, Ten, Ten.AddHours(1), subject: "Alice 的");
+        await _factory.InsertBookingAsync(room.Id, bob.Id, Ten.AddHours(2), Ten.AddHours(3), subject: "Bob 的");
         Authenticate(aliceToken);
 
         JsonElement body = await (await HttpClient.GetAsync("/bookings/mine")).Content.ReadFromJsonAsync<JsonElement>();
@@ -65,11 +68,11 @@ public sealed class MyBookingsTests(IntegrationTestWebAppFactory factory) : Base
     [Fact]
     public async Task 支援分頁並依開始時間由新到舊排序()
     {
-        (Employee alice, string token) = await _factory.CreateEmployeeWithTokenAsync("Alice");
+        (Employee alice, string token) = await _factory.CreateEmployeeAndTokenAsync("Alice");
         Room room = await _factory.CreateRoomAsync();
         for (int i = 0; i < 5; i++)
         {
-            await _factory.InsertBookingAsync(room.Id, alice.Id, $"第{i}場", Ten.AddDays(i), Ten.AddDays(i).AddHours(1));
+            await _factory.InsertBookingAsync(room.Id, alice.Id, Ten.AddDays(i), Ten.AddDays(i).AddHours(1), subject: $"第{i}場");
         }
 
         Authenticate(token);
@@ -87,7 +90,7 @@ public sealed class MyBookingsTests(IntegrationTestWebAppFactory factory) : Base
     [Fact]
     public async Task 分頁參數不合法回400()
     {
-        (_, string token) = await _factory.CreateEmployeeWithTokenAsync("Alice");
+        (_, string token) = await _factory.CreateEmployeeAndTokenAsync("Alice");
         Authenticate(token);
 
         (await HttpClient.GetAsync("/bookings/mine?page=0")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);

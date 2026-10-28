@@ -9,6 +9,7 @@ using MeetingRoomSchedule.Api.Common;
 using MeetingRoomSchedule.Api.Common.Behaviors;
 using MeetingRoomSchedule.Api.Common.Messaging;
 using MeetingRoomSchedule.Api.Database;
+using MeetingRoomSchedule.Api.Features.Bookings;
 using MeetingRoomSchedule.Api.Notifications;
 
 namespace MeetingRoomSchedule.Api;
@@ -70,6 +71,8 @@ public static class DependencyInjection
     private static IServiceCollection AddServices(this IServiceCollection services)
     {
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
+
+        services.AddScoped<INoShowReleaser, NoShowReleaser>();
 
         services.AddTransient<IDomainEventsDispatcher, DomainEventsDispatcher>();
 

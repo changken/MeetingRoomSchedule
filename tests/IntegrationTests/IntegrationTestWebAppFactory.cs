@@ -72,6 +72,15 @@ public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program
         return employee;
     }
 
+    /// <summary>從 DB 讀回 Employee，用來驗證寫入結果。</summary>
+    public async Task<Employee> GetEmployeeAsync(Guid id)
+    {
+        using IServiceScope scope = Services.CreateScope();
+        ApplicationDbContext dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        return await dbContext.Employees.AsNoTracking().SingleAsync(e => e.Id == id);
+    }
+
     public async Task InitializeAsync()
     {
         await _dbContainer.StartAsync();

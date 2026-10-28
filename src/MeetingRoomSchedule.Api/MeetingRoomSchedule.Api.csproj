@@ -13,16 +13,6 @@
 
   <ItemGroup>
     <None Include="db\MeetingRoomSchedule.sqlite" />
-    <Compile Remove="Features\Products\AppDbContext.cs" />
-    <None Include="Features\Products\AppDbContext.cs" />
-    <Compile Remove="Features\Products\CreateProduct.cs" />
-    <None Include="Features\Products\CreateProduct.cs" />
-    <Compile Remove="Features\Products\Product.cs" />
-    <None Include="Features\Products\Product.cs" />
-    <Compile Remove="Endpoints\EndpointExtensions.cs" />
-    <None Include="Endpoints\EndpointExtensions.cs" />
-    <Compile Remove="Endpoints\IEndpoint.cs" />
-    <None Include="Endpoints\IEndpoint.cs" />
     <Compile Remove="Controllers\HomeController.cs" />
     <None Include="Controllers\HomeController.cs" />
   </ItemGroup>

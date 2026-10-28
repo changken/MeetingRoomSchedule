@@ -23,7 +23,7 @@ internal static class BookingTestHelpers
     internal static readonly DateTimeOffset ExampleEnd = ExampleStart.AddHours(1);
 
     /// <summary>直接寫 DB 建立 Room（名稱唯一）；isActive 為 false 時模擬 Deactivated Room。</summary>
-    internal static async Task<Guid> CreateRoomAsync(
+    internal static async Task<Guid> CreateBookableRoomAsync(
         this IntegrationTestWebAppFactory factory, int capacity = 10, bool isActive = true)
     {
         using IServiceScope scope = factory.Services.CreateScope();
@@ -42,7 +42,7 @@ internal static class BookingTestHelpers
     }
 
     /// <summary>建立 Employee 並簽一張對應的 JWT；回傳 Employee 與 token，可同時準備多位員工。</summary>
-    internal static async Task<(Employee Employee, string Token)> CreateEmployeeWithTokenAsync(
+    internal static async Task<(Employee Employee, string Token)> CreateEmployeeAndTokenAsync(
         this IntegrationTestWebAppFactory factory, string displayName, EmployeeRole role = EmployeeRole.Employee)
     {
         var sub = Guid.NewGuid();

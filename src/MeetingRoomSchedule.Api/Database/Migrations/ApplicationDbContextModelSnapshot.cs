@@ -70,6 +70,33 @@ namespace MeetingRoomSchedule.Database.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MeetingRoomSchedule.Api.Features.Equipment.Equipment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_equipment");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_equipment_code");
+
+                    b.ToTable("equipment", "meeting");
+                });
+
             modelBuilder.Entity("MeetingRoomSchedule.Api.Features.Rooms.Room", b =>
                 {
                     b.Property<Guid>("Id")

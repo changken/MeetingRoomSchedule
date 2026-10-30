@@ -22,8 +22,8 @@ public static class CancelBooking
         ResponsePerson Organizer,
         string Subject,
         int ExpectedAttendees,
-        DateTime Start,
-        DateTime End,
+        DateTimeOffset Start,
+        DateTimeOffset End,
         string Status,
         ResponseCancellation Cancellation);
 
@@ -31,7 +31,7 @@ public static class CancelBooking
 
     public sealed record ResponsePerson(Guid Id, string DisplayName);
 
-    public sealed record ResponseCancellation(ResponsePerson CancelledBy, DateTime CancelledAt, string? Reason);
+    public sealed record ResponseCancellation(ResponsePerson CancelledBy, DateTimeOffset CancelledAt, string? Reason);
 
     internal sealed class Handler(
         ApplicationDbContext dbContext,
@@ -102,10 +102,13 @@ public static class CancelBooking
                 new ResponsePerson(current.OrganizerId, organizerName),
                 current.Subject,
                 current.ExpectedAttendees,
-                current.Period.LowerBound,
-                current.Period.UpperBound,
+                new DateTimeOffset(current.Period.LowerBound, TimeSpan.Zero),
+                new DateTimeOffset(current.Period.UpperBound, TimeSpan.Zero),
                 current.Status.ToText(),
-                new ResponseCancellation(new ResponsePerson(actor.Id, actor.DisplayName), now, current.CancelReason));
+                new ResponseCancellation(
+                    new ResponsePerson(actor.Id, actor.DisplayName),
+                    new DateTimeOffset(now, TimeSpan.Zero),
+                    current.CancelReason));
         }
     }
 

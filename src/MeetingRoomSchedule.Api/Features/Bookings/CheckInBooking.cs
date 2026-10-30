@@ -13,7 +13,7 @@ public static class CheckInBooking
 {
     public sealed record Command(Guid BookingId) : ICommand<Response>;
 
-    public sealed record Response(Guid Id, string Status, DateTime CheckedInAt);
+    public sealed record Response(Guid Id, string Status, DateTimeOffset CheckedInAt);
 
     internal sealed class Handler(
         ApplicationDbContext dbContext,
@@ -58,7 +58,7 @@ public static class CheckInBooking
                 """, cancellationToken);
             if (updated == 1)
             {
-                return new Response(command.BookingId, BookingStatus.CheckedIn.ToText(), now);
+                return new Response(command.BookingId, BookingStatus.CheckedIn.ToText(), new DateTimeOffset(now, TimeSpan.Zero));
             }
 
             // 沒命中：重新讀取目前狀態，回報拒絕原因

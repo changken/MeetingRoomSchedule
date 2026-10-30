@@ -65,6 +65,9 @@ public sealed class CancelBookingTests(IntegrationTestWebAppFactory factory) : B
         body.GetProperty("room").GetProperty("id").GetGuid().ShouldBe(roomId);
         body.GetProperty("organizer").GetProperty("displayName").GetString().ShouldBe("Alice");
         body.GetProperty("cancellation").GetProperty("cancelledBy").GetProperty("displayName").GetString().ShouldBe("Alice");
+        // 時間格式與建立、改期一致（DateTimeOffset，帶 +00:00 位移）
+        body.GetProperty("start").GetString().ShouldEndWith("+00:00");
+        body.GetProperty("end").GetString().ShouldEndWith("+00:00");
 
         Booking saved = await GetBookingAsync(bookingId);
         saved.Status.ShouldBe(BookingStatus.Cancelled);

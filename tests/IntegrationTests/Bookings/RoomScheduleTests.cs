@@ -37,6 +37,9 @@ public sealed class RoomScheduleTests(IntegrationTestWebAppFactory factory) : Ba
         items[1].GetProperty("status").GetString().ShouldBe("checked_in");
         items[0].GetProperty("period").GetProperty("start").GetDateTime().ToUniversalTime().ShouldBe(TaipeiTenAm);
         items[0].GetProperty("period").GetProperty("end").GetDateTime().ToUniversalTime().ShouldBe(TaipeiTenAm.AddHours(1));
+        // 時間格式與建立、改期一致（DateTimeOffset，帶 +00:00 位移）
+        items[0].GetProperty("period").GetProperty("start").GetString().ShouldEndWith("+00:00");
+        items[0].GetProperty("period").GetProperty("end").GetString().ShouldEndWith("+00:00");
     }
 
     [Fact]

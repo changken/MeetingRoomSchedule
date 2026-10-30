@@ -16,7 +16,7 @@ public static class GetRoomSchedule
 
     public sealed record ScheduleItem(Guid Id, SchedulePeriod Period, string Subject, ScheduleOrganizer Organizer, string Status);
 
-    public sealed record SchedulePeriod(DateTime Start, DateTime End);
+    public sealed record SchedulePeriod(DateTimeOffset Start, DateTimeOffset End);
 
     public sealed record ScheduleOrganizer(Guid Id, string DisplayName);
 
@@ -55,7 +55,9 @@ public static class GetRoomSchedule
             return rows
                 .Select(r => new ScheduleItem(
                     r.Id,
-                    new SchedulePeriod(r.Period.LowerBound, r.Period.UpperBound),
+                    new SchedulePeriod(
+                        new DateTimeOffset(r.Period.LowerBound, TimeSpan.Zero),
+                        new DateTimeOffset(r.Period.UpperBound, TimeSpan.Zero)),
                     r.Subject,
                     new ScheduleOrganizer(r.OrganizerId, r.DisplayName),
                     r.Status.ToText()))

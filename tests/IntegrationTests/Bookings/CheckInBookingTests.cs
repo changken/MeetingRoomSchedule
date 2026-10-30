@@ -78,6 +78,8 @@ public sealed class CheckInBookingTests(IntegrationTestWebAppFactory factory) : 
         JsonElement body = await response.Content.ReadFromJsonAsync<JsonElement>();
         body.GetProperty("id").GetGuid().ShouldBe(id);
         body.GetProperty("status").GetString().ShouldBe("checked_in");
+        // 時間格式與建立、改期一致（DateTimeOffset，帶 +00:00 位移）
+        body.GetProperty("checkedInAt").GetString().ShouldEndWith("+00:00");
         Booking booking = await GetBookingAsync(id);
         booking.Status.ShouldBe(BookingStatus.CheckedIn);
         booking.CheckedInAt.ShouldBe(At(9, 50));

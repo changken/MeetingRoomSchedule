@@ -45,6 +45,10 @@ public sealed class MyBookingsTests(IntegrationTestWebAppFactory factory) : Base
         cancelled.GetProperty("expectedAttendees").GetInt32().ShouldBe(2);
         cancelled.GetProperty("start").GetDateTime().ToUniversalTime().ShouldBe(Ten.AddDays(2));
         cancelled.GetProperty("end").GetDateTime().ToUniversalTime().ShouldBe(Ten.AddDays(2).AddHours(1));
+        // 時間格式與建立、改期一致（DateTimeOffset，帶 +00:00 位移）
+        cancelled.GetProperty("start").GetString().ShouldEndWith("+00:00");
+        cancelled.GetProperty("end").GetString().ShouldEndWith("+00:00");
+        cancelled.GetProperty("cancellation").GetProperty("cancelledAt").GetString().ShouldEndWith("+00:00");
         items[0].GetProperty("cancellation").ValueKind.ShouldBe(JsonValueKind.Null);
         items[3].GetProperty("cancellation").ValueKind.ShouldBe(JsonValueKind.Null);
     }

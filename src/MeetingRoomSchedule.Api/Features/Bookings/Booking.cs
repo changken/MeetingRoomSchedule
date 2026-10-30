@@ -115,6 +115,32 @@ public static class BookingErrors
         "Bookings.AttendeesExceedCapacity",
         $"預計人數 {expectedAttendees} 超過容量 {capacity}");
 
+    public static Error NotFound(Guid id) => Error.NotFound(
+        "Bookings.NotFound",
+        $"找不到預約 {id}");
+
+    public static Error NotOrganizer() => Error.Forbidden(
+        "Bookings.NotOrganizer",
+        "只有 Organizer 本人可以執行此操作");
+
+    public static Error AlreadyReleased() => Error.Conflict(
+        "Bookings.AlreadyReleased",
+        "預約已被釋放");
+
+    /// <summary>已取消或已報到的 Booking 不能再報到，訊息附上目前狀態。</summary>
+    public static Error NotCheckInable(BookingStatus status) => Error.Conflict(
+        "Bookings.NotCheckInable",
+        $"預約目前狀態為 {status.ToText()}，無法報到");
+
+    /// <summary>from、to 為 Asia/Taipei 的 HH:mm。</summary>
+    public static Error CheckInNotOpen(string from, string to) => Error.Conflict(
+        "Bookings.CheckInNotOpen",
+        $"尚未到報到時間，報到時間是 {from}–{to}");
+
+    public static Error CheckInWindowClosed() => Error.Conflict(
+        "Bookings.CheckInWindowClosed",
+        "已超過報到時間");
+
     public static Error IdempotencyKeyConflict() => Error.Unprocessable(
         "Bookings.IdempotencyKeyConflict",
         "Idempotency-Key 已用於不同的請求");

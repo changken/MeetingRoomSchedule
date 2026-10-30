@@ -128,6 +128,26 @@ public sealed class RescheduleBookingTests(IntegrationTestWebAppFactory factory)
     }
 
     [Fact]
+    public async Task 已過報到截止但排程還沒釋放的預約改期_先釋放再回409預約已被釋放()
+    {
+        // 10:00 開始、截止點 10:15；現在剛好 10:15，排程還沒跑
+        Guid roomId = await _factory.CreateBookableRoomAsync();
+        (Employee alice, string aliceToken) = await _factory.CreateEmployeeAndTokenAsync("Alice");
+        Guid bookingId = await _factory.InsertBookingAsync(roomId, alice.Id, ExampleStart.UtcDateTime, ExampleEnd.UtcDateTime);
+        _factory.Clock.SetUtcNow(Local(10, 15).UtcDateTime);
+
+        HttpResponseMessage response = await PostRescheduleAsync(aliceToken, bookingId, roomId, Local(14, 0), Local(15, 0));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        JsonElement body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        body.GetProperty("detail").GetString()!.ShouldContain("預約已被釋放");
+        body.GetProperty("currentStatus").GetString().ShouldBe("released");
+        Booking stored = await GetBookingAsync(bookingId);
+        stored.Status.ShouldBe(BookingStatus.Released);
+        stored.Period.LowerBound.ShouldBe(ExampleStart.UtcDateTime);
+    }
+
+    [Fact]
     public async Task 已報到的預約即使尚未開始也不能改期_回傳409()
     {
         // 範例 6.5

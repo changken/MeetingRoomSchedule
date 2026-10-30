@@ -147,9 +147,23 @@ public static class RescheduleBooking
 
             if (updated == 0)
             {
-                // 更新 0 筆：在同一個交易內重新查目前狀態（才看得到剛剛釋放的結果），決定回哪一種 409；
-                // 離開時交易未提交，自動回滾
-                return await DescribeRejectionAsync(command.BookingId, cancellationToken);
+                // 更新 0 筆：已過報到截止、仍是 confirmed、排程還沒釋放的 Booking，
+                // 改期只釋放了目標 Room，這裡補釋放它原本所在的 Room，結果是 Released 而不是「已經開始」
+                // （跟取消的範例 5.6 一致）
+                Booking? current = await dbContext.Set<Booking>()
+                    .AsNoTracking()
+                    .SingleOrDefaultAsync(b => b.Id == command.BookingId, cancellationToken);
+                if (current is { Status: BookingStatus.Confirmed }
+                    && now >= current.Period.LowerBound + BookingRules.CheckInDeadline)
+                {
+                    await noShowReleaser.ReleaseOverdueAsync(current.RoomId, cancellationToken);
+                }
+
+                // 在同一個交易內重新查目前狀態（才看得到剛剛釋放的結果），決定回哪一種 409。
+                // 這個交易裡除了釋放沒有別的寫入，所以拒絕時也要提交，釋放才不會被回滾（同取消）
+                Result<Response> rejection = await DescribeRejectionAsync(command.BookingId, cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return rejection;
             }
 
             await transaction.CommitAsync(cancellationToken);

@@ -184,7 +184,7 @@ public static class BookingErrors
     /// <summary>Cancelled、Released 的 Booking 不能改期；附上目前狀態。</summary>
     public static Error CannotRescheduleInactive(BookingStatus status) => new ConflictError(
         "Bookings.CannotRescheduleInactive",
-        $"預約目前狀態為 {status.ToText()}，不能改期",
+        status == BookingStatus.Released ? "預約已被釋放" : $"預約目前狀態為 {status.ToText()}，不能改期",
         "currentStatus",
         status.ToText());
 }

@@ -1,6 +1,8 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
+using NpgsqlTypes;
 using MeetingRoomSchedule.Api.Authentication;
 using MeetingRoomSchedule.Api.Common;
 using MeetingRoomSchedule.Api.Common.Endpoints;
@@ -100,19 +102,48 @@ public static class RescheduleBooking
 
             // 3. 條件式 UPDATE：同一列、同一個 Id；只有還是 confirmed 且尚未開始才會成功。
             //    跟自己原本重疊的時段不會撞 exclusion constraint（更新的是同一列）。
-            //    (#32 在此用 try/catch 捕捉 23P01，交易回滾後查出衝突的 Booking 回 409)
             DateTime now = dateTimeProvider.UtcNow;
             DateTime start = command.Start.UtcDateTime;
             DateTime end = command.End.UtcDateTime;
-            int updated = await dbContext.Database.ExecuteSqlAsync($"""
-                UPDATE meeting.bookings
-                SET room_id = {room.Id},
-                    period = tstzrange({start}, {end}, '[)'),
-                    expected_attendees = {attendees}
-                WHERE id = {command.BookingId}
-                  AND status = 'confirmed'
-                  AND lower(period) > {now}
-                """, cancellationToken);
+            int updated;
+            try
+            {
+                updated = await dbContext.Database.ExecuteSqlAsync($"""
+                    UPDATE meeting.bookings
+                    SET room_id = {room.Id},
+                        period = tstzrange({start}, {end}, '[)'),
+                        expected_attendees = {attendees}
+                    WHERE id = {command.BookingId}
+                      AND status = 'confirmed'
+                      AND lower(period) > {now}
+                    """, cancellationToken);
+            }
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ExclusionViolation)
+            {
+                // 23P01：目標時段與他人的 Active Booking 重疊（ADR 0001）。交易已失敗，先回滾
+                // （原 Booking 維持原樣），再查出衝突的 Booking 一併回給呼叫端。
+                await transaction.RollbackAsync(cancellationToken);
+
+                ConflictingBooking? conflicting = await dbContext.Set<Booking>()
+                    .AsNoTracking()
+                    .Where(b => b.RoomId == room.Id
+                        && b.Id != command.BookingId
+                        && (b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.CheckedIn)
+                        && b.Period.Overlaps(new NpgsqlRange<DateTime>(start, true, end, false)))
+                    .Join(
+                        dbContext.Set<Employee>(),
+                        b => b.OrganizerId,
+                        e => e.Id,
+                        (b, e) => new ConflictingBooking(
+                            b.Id,
+                            b.Period.LowerBound,
+                            b.Period.UpperBound,
+                            b.Subject,
+                            new ConflictingOrganizer(e.Id, e.DisplayName)))
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                return Result.Failure<Response>(BookingErrors.Overlap(conflicting));
+            }
 
             if (updated == 0)
             {

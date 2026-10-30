@@ -11,7 +11,7 @@ using static IntegrationTests.Bookings.BookingTestHelpers;
 
 namespace IntegrationTests.Bookings;
 
-/// <summary>範例 6.1、6.3–6.7、8.2：改期 Booking 主流程（#31）。23P01 衝突處理屬於 #32，不在此測。</summary>
+/// <summary>範例 6.1–6.7、8.2：改期 Booking 主流程（#31）與重疊衝突、並行取消互斥（#32）。</summary>
 public sealed class RescheduleBookingTests(IntegrationTestWebAppFactory factory) : BaseIntegrationTest(factory)
 {
     private static readonly TimeSpan Taipei = TimeSpan.FromHours(8);
@@ -311,5 +311,82 @@ public sealed class RescheduleBookingTests(IntegrationTestWebAppFactory factory)
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await GetBookingAsync(bobBookingId)).Status.ShouldBe(BookingStatus.Released);
         (await GetBookingAsync(aliceBookingId)).Period.LowerBound.ShouldBe(Local(10, 30).UtcDateTime);
+    }
+
+    [Fact]
+    public async Task 改期撞到別人的預約_回傳409並附上衝突的Booking_原預約不變()
+    {
+        // 範例 6.2：Alice 預約 B 10:00–11:00；Bob 預約 C 14:00–15:00「面試」；Alice 改期成 C 14:30–15:30
+        _factory.Clock.SetUtcNow(ExampleNow);
+        Guid roomB = await _factory.CreateBookableRoomAsync();
+        Guid roomC = await _factory.CreateBookableRoomAsync();
+        (Employee alice, string aliceToken) = await _factory.CreateEmployeeAndTokenAsync("Alice");
+        (Employee bob, _) = await _factory.CreateEmployeeAndTokenAsync("Bob");
+        Guid aliceBookingId = await _factory.InsertBookingAsync(roomB, alice.Id, ExampleStart.UtcDateTime, ExampleEnd.UtcDateTime);
+        Guid bobBookingId = await _factory.InsertBookingAsync(
+            roomC, bob.Id, Local(14, 0).UtcDateTime, Local(15, 0).UtcDateTime, subject: "面試");
+
+        HttpResponseMessage response = await PostRescheduleAsync(aliceToken, aliceBookingId, roomC, Local(14, 30), Local(15, 30));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        JsonElement body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        JsonElement conflict = body.GetProperty("conflictingBooking");
+        conflict.GetProperty("id").GetGuid().ShouldBe(bobBookingId);
+        conflict.GetProperty("start").GetDateTimeOffset().ShouldBe(Local(14, 0));
+        conflict.GetProperty("end").GetDateTimeOffset().ShouldBe(Local(15, 0));
+        conflict.GetProperty("subject").GetString().ShouldBe("面試");
+        conflict.GetProperty("organizer").GetProperty("displayName").GetString().ShouldBe("Bob");
+
+        // 交易回滾：Alice 原本的 B 10:00–11:00 仍然有效
+        Booking stored = await GetBookingAsync(aliceBookingId);
+        stored.RoomId.ShouldBe(roomB);
+        stored.Status.ShouldBe(BookingStatus.Confirmed);
+        stored.Period.LowerBound.ShouldBe(ExampleStart.UtcDateTime);
+        stored.Period.UpperBound.ShouldBe(ExampleEnd.UtcDateTime);
+    }
+
+    [Fact]
+    public async Task 同一筆預約同時取消與改期_互斥且不留下中間狀態()
+    {
+        // User Story 22：Alice 同時送出取消與改期；列鎖讓兩者排隊，結果必須是可解釋的其中一種
+        _factory.Clock.SetUtcNow(ExampleNow);
+        Guid roomB = await _factory.CreateBookableRoomAsync();
+        Guid roomC = await _factory.CreateBookableRoomAsync();
+        (Employee alice, string aliceToken) = await _factory.CreateEmployeeAndTokenAsync("Alice");
+        Guid bookingId = await _factory.InsertBookingAsync(roomB, alice.Id, ExampleStart.UtcDateTime, ExampleEnd.UtcDateTime);
+
+        async Task<HttpResponseMessage> SendCancelAsync()
+        {
+            using var cancelRequest = new HttpRequestMessage(HttpMethod.Post, $"/bookings/{bookingId}/cancel")
+            {
+                Content = JsonContent.Create(new { reason = (string?)null })
+            };
+            cancelRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", aliceToken);
+            return await HttpClient.SendAsync(cancelRequest);
+        }
+
+        Task<HttpResponseMessage> cancelTask = SendCancelAsync();
+        Task<HttpResponseMessage> rescheduleTask = PostRescheduleAsync(aliceToken, bookingId, roomC, Local(14, 0), Local(15, 0));
+        HttpResponseMessage[] responses = await Task.WhenAll(cancelTask, rescheduleTask);
+        HttpResponseMessage cancel = responses[0];
+        HttpResponseMessage reschedule = responses[1];
+
+        // 不可有 5xx；取消一定成功（改期不會讓預約變成不可取消）
+        cancel.StatusCode.ShouldBe(HttpStatusCode.OK);
+        Booking stored = await GetBookingAsync(bookingId);
+        stored.Status.ShouldBe(BookingStatus.Cancelled);
+        if (reschedule.StatusCode == HttpStatusCode.Conflict)
+        {
+            // 取消先贏：改期收到 409，Booking 維持原時段與原 Room
+            stored.RoomId.ShouldBe(roomB);
+            stored.Period.LowerBound.ShouldBe(ExampleStart.UtcDateTime);
+        }
+        else
+        {
+            // 改期先贏、取消排在後面：Booking 是整筆新時段加已取消，不會是混合狀態
+            reschedule.StatusCode.ShouldBe(HttpStatusCode.OK);
+            stored.RoomId.ShouldBe(roomC);
+            stored.Period.LowerBound.ShouldBe(Local(14, 0).UtcDateTime);
+        }
     }
 }

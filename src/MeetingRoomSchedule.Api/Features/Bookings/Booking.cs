@@ -145,10 +145,6 @@ public static class BookingErrors
         "Bookings.IdempotencyKeyConflict",
         "Idempotency-Key 已用於不同的請求");
 
-    public static Error NotFound(Guid bookingId) => Error.NotFound(
-        "Bookings.NotFound",
-        $"找不到 Booking：{bookingId}");
-
     public static Error CancelForbidden() => Error.Forbidden(
         "Bookings.CancelForbidden",
         "只有 Organizer 或 Admin 可以取消預約");
@@ -167,10 +163,6 @@ public static class BookingErrors
         _ => new ConflictError(
             "Bookings.NotConfirmed", $"預約目前狀態為 {current.ToText()}，不能取消", "currentStatus", current.ToText())
     };
-
-    public static Error NotOrganizer() => Error.Forbidden(
-        "Bookings.NotOrganizer",
-        "只有預約的 Organizer 本人可以執行此操作");
 
     public static Error CannotRescheduleStarted() => Error.Conflict(
         "Bookings.CannotRescheduleStarted",

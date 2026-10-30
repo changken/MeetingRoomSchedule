@@ -118,4 +118,27 @@ public static class BookingErrors
     public static Error IdempotencyKeyConflict() => Error.Unprocessable(
         "Bookings.IdempotencyKeyConflict",
         "Idempotency-Key 已用於不同的請求");
+
+    public static Error NotFound(Guid bookingId) => Error.NotFound(
+        "Bookings.NotFound",
+        $"找不到預約 {bookingId}");
+
+    public static Error NotOrganizer() => Error.Forbidden(
+        "Bookings.NotOrganizer",
+        "只有預約的 Organizer 本人可以執行此操作");
+
+    public static Error CannotRescheduleStarted() => Error.Conflict(
+        "Bookings.CannotRescheduleStarted",
+        "已經開始的預約不能改期");
+
+    public static Error CannotRescheduleCheckedIn() => Error.Conflict(
+        "Bookings.CannotRescheduleCheckedIn",
+        "已報到的預約不能改期");
+
+    /// <summary>Cancelled、Released 的 Booking 不能改期；附上目前狀態。</summary>
+    public static Error CannotRescheduleInactive(BookingStatus status) => new ConflictError(
+        "Bookings.CannotRescheduleInactive",
+        $"預約目前狀態為 {status.ToText()}，不能改期",
+        "currentStatus",
+        status.ToText());
 }

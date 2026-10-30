@@ -171,8 +171,8 @@ public sealed class CheckInBookingTests(IntegrationTestWebAppFactory factory) : 
         HttpResponseMessage response = await CheckInAsync(token, id);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
-        (await DetailAsync(response)).ShouldContain(expectedText);
         JsonElement body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        body.GetProperty("detail").GetString()!.ShouldContain(expectedText);
         body.GetProperty("currentStatus").GetString().ShouldBe(expectedText);
         (await GetBookingAsync(id)).Status.ShouldBe(status);
     }

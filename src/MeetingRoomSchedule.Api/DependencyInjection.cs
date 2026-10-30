@@ -62,17 +62,23 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration) =>
         services
-            .AddServices()
+            .AddServices(configuration)
             .AddDatabase(configuration)
             .AddHealthChecks(configuration)
             .AddAuthenticationInternal(configuration)
             .AddAuthorizationInternal();
 
-    private static IServiceCollection AddServices(this IServiceCollection services)
+    private static IServiceCollection AddServices(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
 
         services.AddScoped<INoShowReleaser, NoShowReleaser>();
+
+        // 背景排程每分鐘釋放逾時 Booking；NoShowRelease:Enabled=false 可停用（整合測試使用）
+        services.AddHostedService(sp => new NoShowReleaseWorker(
+            sp.GetRequiredService<IServiceScopeFactory>(),
+            sp.GetRequiredService<ILogger<NoShowReleaseWorker>>(),
+            configuration.GetValue("NoShowRelease:Enabled", true)));
 
         services.AddTransient<IDomainEventsDispatcher, DomainEventsDispatcher>();
 

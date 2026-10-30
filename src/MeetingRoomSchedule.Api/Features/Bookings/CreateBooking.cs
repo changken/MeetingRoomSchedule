@@ -111,7 +111,7 @@ public static class CreateBooking
             // 2. 寫入前先釋放這間 Room 已逾時沒報到的 Booking（同一個交易，ADR 0003）
             await noShowReleaser.ReleaseOverdueAsync(room.Id, cancellationToken);
 
-            // 3. 寫入。重疊只靠 DB 的 exclusion constraint；(#24 在此捕捉 23P01 並回 409)
+            // 3. 寫入。重疊只靠 DB 的 exclusion constraint；下面的 catch 捕捉 23P01 並回 409
             var booking = new Booking(
                 Guid.NewGuid(),
                 room.Id,

@@ -23,9 +23,6 @@ public static class CheckInBooking
         /// <summary>報到時窗開始：開始前 10 分鐘（含）。</summary>
         private static readonly TimeSpan WindowOpensBefore = TimeSpan.FromMinutes(10);
 
-        /// <summary>報到截止點：開始後 15 分鐘（不含），與取消、釋放共用同一個截止點。</summary>
-        private static readonly TimeSpan Deadline = TimeSpan.FromMinutes(15);
-
         private static readonly TimeZoneInfo Taipei = TimeZoneInfo.FindSystemTimeZoneById("Asia/Taipei");
 
         public async Task<Result<Response>> Handle(Command command, CancellationToken cancellationToken)
@@ -59,7 +56,7 @@ public static class CheckInBooking
                 WHERE id = {command.BookingId}
                   AND status = 'confirmed'
                   AND lower(period) - {WindowOpensBefore} <= {now}
-                  AND {now} < lower(period) + {Deadline}
+                  AND {now} < lower(period) + {BookingRules.CheckInDeadline}
                 """, cancellationToken);
             if (updated == 1)
             {
@@ -86,7 +83,7 @@ public static class CheckInBooking
             if (now < start - WindowOpensBefore)
             {
                 string from = ToTaipeiClock(start - WindowOpensBefore);
-                string to = ToTaipeiClock(start + Deadline);
+                string to = ToTaipeiClock(start + BookingRules.CheckInDeadline);
                 return Result.Failure<Response>(BookingErrors.CheckInNotOpen(from, to));
             }
 

@@ -39,9 +39,6 @@ public static class CancelBooking
         INoShowReleaser noShowReleaser,
         IDateTimeProvider dateTimeProvider) : ICommandHandler<Command, Response>
     {
-        /// <summary>報到截止點：開始後 15 分鐘（與報到、釋放共用）。</summary>
-        private static readonly TimeSpan CheckInDeadline = TimeSpan.FromMinutes(15);
-
         public async Task<Result<Response>> Handle(Command command, CancellationToken cancellationToken)
         {
             CurrentEmployee actor = await currentEmployee.GetAsync(cancellationToken)
@@ -80,7 +77,7 @@ public static class CancelBooking
                 SET status = 'cancelled', cancelled_at = {now}, cancelled_by = {actor.Id}, cancel_reason = {reason}
                 WHERE id = {booking.Id}
                   AND status = 'confirmed'
-                  AND {now} < lower(period) + {CheckInDeadline}
+                  AND {now} < lower(period) + {BookingRules.CheckInDeadline}
                 """, cancellationToken);
 
             // 取消失敗也要提交：釋放已經發生，狀態必須保留為 Released（範例 5.6）

@@ -33,6 +33,13 @@ public static class BookingStatusText
     };
 }
 
+/// <summary>Booking 跨功能共用的規則常數。</summary>
+public static class BookingRules
+{
+    /// <summary>報到截止點：開始後 15 分鐘（不含）。報到、取消、釋放共用同一個截止點。</summary>
+    public static readonly TimeSpan CheckInDeadline = TimeSpan.FromMinutes(15);
+}
+
 public sealed class Booking : Entity
 {
     private Booking()
@@ -128,9 +135,11 @@ public static class BookingErrors
         "預約已被釋放");
 
     /// <summary>已取消或已報到的 Booking 不能再報到，訊息附上目前狀態。</summary>
-    public static Error NotCheckInable(BookingStatus status) => Error.Conflict(
+    public static Error NotCheckInable(BookingStatus status) => new ConflictError(
         "Bookings.NotCheckInable",
-        $"預約目前狀態為 {status.ToText()}，無法報到");
+        $"預約目前狀態為 {status.ToText()}，無法報到",
+        "currentStatus",
+        status.ToText());
 
     /// <summary>from、to 為 Asia/Taipei 的 HH:mm。</summary>
     public static Error CheckInNotOpen(string from, string to) => Error.Conflict(

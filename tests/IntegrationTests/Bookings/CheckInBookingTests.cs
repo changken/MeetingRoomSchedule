@@ -172,6 +172,8 @@ public sealed class CheckInBookingTests(IntegrationTestWebAppFactory factory) : 
 
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await DetailAsync(response)).ShouldContain(expectedText);
+        JsonElement body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        body.GetProperty("currentStatus").GetString().ShouldBe(expectedText);
         (await GetBookingAsync(id)).Status.ShouldBe(status);
     }
 
@@ -220,6 +222,7 @@ public sealed class CheckInBookingTests(IntegrationTestWebAppFactory factory) : 
         return await dbContext.Database.ExecuteSqlAsync($"""
             UPDATE meeting.bookings SET status = 'released', released_at = {releaseNow}
             WHERE id = {bookingId} AND status = 'confirmed'
+              AND lower(period) + {BookingRules.CheckInDeadline} <= {releaseNow}
             """);
     }
 }

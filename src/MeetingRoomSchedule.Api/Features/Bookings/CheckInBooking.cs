@@ -23,8 +23,6 @@ public static class CheckInBooking
         /// <summary>報到時窗開始：開始前 10 分鐘（含）。</summary>
         private static readonly TimeSpan WindowOpensBefore = TimeSpan.FromMinutes(10);
 
-        private static readonly TimeZoneInfo Taipei = TimeZoneInfo.FindSystemTimeZoneById("Asia/Taipei");
-
         public async Task<Result<Response>> Handle(Command command, CancellationToken cancellationToken)
         {
             // 非 Employee 已在預設 policy 被擋成 403，這裡不會是 null
@@ -91,7 +89,7 @@ public static class CheckInBooking
         }
 
         private static string ToTaipeiClock(DateTime utc) =>
-            TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Taipei).ToString("HH:mm", CultureInfo.InvariantCulture);
+            TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), BookingRules.TaipeiTimeZone).ToString("HH:mm", CultureInfo.InvariantCulture);
     }
 
     public sealed class Endpoint : IEndpoint

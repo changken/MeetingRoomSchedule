@@ -38,6 +38,9 @@ public static class BookingRules
 {
     /// <summary>報到截止點：開始後 15 分鐘（不含）。報到、取消、釋放共用同一個截止點。</summary>
     public static readonly TimeSpan CheckInDeadline = TimeSpan.FromMinutes(15);
+
+    /// <summary>開放時間與「當天」一律以 Asia/Taipei 判斷（無日光節約時間），與請求帶的時區位移無關。</summary>
+    public static readonly TimeZoneInfo TaipeiTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Taipei");
 }
 
 public sealed class Booking : Entity

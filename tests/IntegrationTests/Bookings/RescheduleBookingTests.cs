@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using MeetingRoomSchedule.Api.Database;
 using MeetingRoomSchedule.Api.Features.Bookings;
@@ -365,45 +366,140 @@ public sealed class RescheduleBookingTests(IntegrationTestWebAppFactory factory)
         stored.Period.UpperBound.ShouldBe(ExampleEnd.UtcDateTime);
     }
 
-    [Fact]
-    public async Task 同一筆預約同時取消與改期_互斥且不留下中間狀態()
+    private async Task<HttpResponseMessage> PostCancelAsync(string token, Guid bookingId)
     {
-        // User Story 22：Alice 同時送出取消與改期；列鎖讓兩者排隊，結果必須是可解釋的其中一種
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/bookings/{bookingId}/cancel")
+        {
+            Content = JsonContent.Create(new { reason = (string?)null })
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return await HttpClient.SendAsync(request);
+    }
+
+    /// <summary>輪詢到至少有 count 條連線卡在鎖上，才能確定請求已排進列鎖的等待佇列。</summary>
+    private async Task WaitForLockWaitersAsync(int count)
+    {
+        using IServiceScope scope = _factory.Services.CreateScope();
+        ApplicationDbContext dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        for (int i = 0; i < 100; i++)
+        {
+            long waiting = await dbContext.Database
+                .SqlQuery<long>($"SELECT count(*) AS \"Value\" FROM pg_stat_activity WHERE wait_event_type = 'Lock'")
+                .SingleAsync();
+            if (waiting >= count)
+            {
+                return;
+            }
+
+            await Task.Delay(50);
+        }
+
+        throw new TimeoutException($"等不到 {count} 條連線卡在鎖上");
+    }
+
+    /// <summary>
+    /// 先用另一個交易鎖住 Booking 那一列，讓 first、second 依序排進列鎖佇列，再放行；
+    /// 這樣 first 一定先完成，second 一定是被放行後才重新評估 WHERE，不靠 Task.WhenAll 碰運氣。
+    /// </summary>
+    private async Task<(HttpResponseMessage First, HttpResponseMessage Second)> SendQueuedOnRowLockAsync(
+        Guid bookingId, Func<Task<HttpResponseMessage>> first, Func<Task<HttpResponseMessage>> second)
+    {
+        using IServiceScope scope = _factory.Services.CreateScope();
+        ApplicationDbContext dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using IDbContextTransaction holder = await dbContext.Database.BeginTransactionAsync();
+        await dbContext.Database.ExecuteSqlAsync($"SELECT id FROM meeting.bookings WHERE id = {bookingId} FOR UPDATE");
+
+        Task<HttpResponseMessage> firstTask = first();
+        await WaitForLockWaitersAsync(1);
+        Task<HttpResponseMessage> secondTask = second();
+        await WaitForLockWaitersAsync(2);
+
+        await holder.CommitAsync();
+        HttpResponseMessage[] responses = await Task.WhenAll(firstTask, secondTask);
+        return (responses[0], responses[1]);
+    }
+
+    [Fact]
+    public async Task 取消與改期並行_改期先完成_兩個都回200_最終是已取消且為改期後時段()
+    {
+        // 範例 6.8、User Story 22：取消作用在它執行當下的那一筆，所以改期先贏時取消也成功
         _factory.Clock.SetUtcNow(ExampleNow);
         Guid roomB = await _factory.CreateBookableRoomAsync();
         Guid roomC = await _factory.CreateBookableRoomAsync();
         (Employee alice, string aliceToken) = await _factory.CreateEmployeeAndTokenAsync("Alice");
         Guid bookingId = await _factory.InsertBookingAsync(roomB, alice.Id, ExampleStart.UtcDateTime, ExampleEnd.UtcDateTime);
 
-        async Task<HttpResponseMessage> SendCancelAsync()
-        {
-            using var cancelRequest = new HttpRequestMessage(HttpMethod.Post, $"/bookings/{bookingId}/cancel")
-            {
-                Content = JsonContent.Create(new { reason = (string?)null })
-            };
-            cancelRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", aliceToken);
-            return await HttpClient.SendAsync(cancelRequest);
-        }
+        (HttpResponseMessage reschedule, HttpResponseMessage cancel) = await SendQueuedOnRowLockAsync(
+            bookingId,
+            () => PostRescheduleAsync(aliceToken, bookingId, roomC, Local(14, 0), Local(15, 0)),
+            () => PostCancelAsync(aliceToken, bookingId));
 
-        Task<HttpResponseMessage> cancelTask = SendCancelAsync();
+        reschedule.StatusCode.ShouldBe(HttpStatusCode.OK);
+        cancel.StatusCode.ShouldBe(HttpStatusCode.OK);
+        JsonElement cancelBody = await cancel.Content.ReadFromJsonAsync<JsonElement>();
+        cancelBody.GetProperty("status").GetString().ShouldBe("cancelled");
+        Booking stored = await GetBookingAsync(bookingId);
+        stored.Status.ShouldBe(BookingStatus.Cancelled);
+        stored.RoomId.ShouldBe(roomC);
+        stored.Period.LowerBound.ShouldBe(Local(14, 0).UtcDateTime);
+        stored.Period.UpperBound.ShouldBe(Local(15, 0).UtcDateTime);
+    }
+
+    [Fact]
+    public async Task 取消與改期並行_取消先完成_改期回409且Booking維持原時段()
+    {
+        // 範例 6.8、User Story 22：取消先贏時，改期被放行後重新評估 WHERE，status 已是 cancelled
+        _factory.Clock.SetUtcNow(ExampleNow);
+        Guid roomB = await _factory.CreateBookableRoomAsync();
+        Guid roomC = await _factory.CreateBookableRoomAsync();
+        (Employee alice, string aliceToken) = await _factory.CreateEmployeeAndTokenAsync("Alice");
+        Guid bookingId = await _factory.InsertBookingAsync(roomB, alice.Id, ExampleStart.UtcDateTime, ExampleEnd.UtcDateTime);
+
+        (HttpResponseMessage cancel, HttpResponseMessage reschedule) = await SendQueuedOnRowLockAsync(
+            bookingId,
+            () => PostCancelAsync(aliceToken, bookingId),
+            () => PostRescheduleAsync(aliceToken, bookingId, roomC, Local(14, 0), Local(15, 0)));
+
+        cancel.StatusCode.ShouldBe(HttpStatusCode.OK);
+        reschedule.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        JsonElement body = await reschedule.Content.ReadFromJsonAsync<JsonElement>();
+        body.GetProperty("currentStatus").GetString().ShouldBe("cancelled");
+        Booking stored = await GetBookingAsync(bookingId);
+        stored.Status.ShouldBe(BookingStatus.Cancelled);
+        stored.RoomId.ShouldBe(roomB);
+        stored.Period.LowerBound.ShouldBe(ExampleStart.UtcDateTime);
+        stored.Period.UpperBound.ShouldBe(ExampleEnd.UtcDateTime);
+    }
+
+    [Fact]
+    public async Task 同一筆預約同時取消與改期_不留下中間狀態()
+    {
+        // 範例 6.8：不控制順序的壓力檢查（確定性的兩個順序見上面兩個測試）；
+        // 取消一定成功（改期後的新開始時間在未來，不會讓預約變成不可取消），改期是 200 或 409 皆合法
+        _factory.Clock.SetUtcNow(ExampleNow);
+        Guid roomB = await _factory.CreateBookableRoomAsync();
+        Guid roomC = await _factory.CreateBookableRoomAsync();
+        (Employee alice, string aliceToken) = await _factory.CreateEmployeeAndTokenAsync("Alice");
+        Guid bookingId = await _factory.InsertBookingAsync(roomB, alice.Id, ExampleStart.UtcDateTime, ExampleEnd.UtcDateTime);
+
+        Task<HttpResponseMessage> cancelTask = PostCancelAsync(aliceToken, bookingId);
         Task<HttpResponseMessage> rescheduleTask = PostRescheduleAsync(aliceToken, bookingId, roomC, Local(14, 0), Local(15, 0));
         HttpResponseMessage[] responses = await Task.WhenAll(cancelTask, rescheduleTask);
         HttpResponseMessage cancel = responses[0];
         HttpResponseMessage reschedule = responses[1];
 
-        // 不可有 5xx；取消一定成功（改期不會讓預約變成不可取消）
         cancel.StatusCode.ShouldBe(HttpStatusCode.OK);
         Booking stored = await GetBookingAsync(bookingId);
         stored.Status.ShouldBe(BookingStatus.Cancelled);
         if (reschedule.StatusCode == HttpStatusCode.Conflict)
         {
-            // 取消先贏：改期收到 409，Booking 維持原時段與原 Room
+            // 取消先完成：Booking 維持原時段與原 Room
             stored.RoomId.ShouldBe(roomB);
             stored.Period.LowerBound.ShouldBe(ExampleStart.UtcDateTime);
         }
         else
         {
-            // 改期先贏、取消排在後面：Booking 是整筆新時段加已取消，不會是混合狀態
+            // 改期先完成、取消排在後面：整筆是新時段加已取消，不會是混合狀態
             reschedule.StatusCode.ShouldBe(HttpStatusCode.OK);
             stored.RoomId.ShouldBe(roomC);
             stored.Period.LowerBound.ShouldBe(Local(14, 0).UtcDateTime);

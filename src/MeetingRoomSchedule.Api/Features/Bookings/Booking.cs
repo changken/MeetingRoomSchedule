@@ -118,4 +118,27 @@ public static class BookingErrors
     public static Error IdempotencyKeyConflict() => Error.Unprocessable(
         "Bookings.IdempotencyKeyConflict",
         "Idempotency-Key 已用於不同的請求");
+
+    public static Error NotFound(Guid bookingId) => Error.NotFound(
+        "Bookings.NotFound",
+        $"找不到 Booking：{bookingId}");
+
+    public static Error CancelForbidden() => Error.Forbidden(
+        "Bookings.CancelForbidden",
+        "只有 Organizer 或 Admin 可以取消預約");
+
+    public static Error CancelReasonRequired() => Error.Problem(
+        "Bookings.CancelReasonRequired",
+        "Admin 取消別人的預約必須填寫原因");
+
+    /// <summary>取消被拒（0 筆更新）：依目前狀態回 409 並附上 currentStatus。</summary>
+    public static Error CancelRejected(BookingStatus current) => current switch
+    {
+        BookingStatus.CheckedIn => new ConflictError(
+            "Bookings.AlreadyCheckedIn", "已報到的預約不能取消", "currentStatus", current.ToText()),
+        BookingStatus.Released => new ConflictError(
+            "Bookings.AlreadyReleased", "預約已被釋放", "currentStatus", current.ToText()),
+        _ => new ConflictError(
+            "Bookings.NotConfirmed", $"預約目前狀態為 {current.ToText()}，不能取消", "currentStatus", current.ToText())
+    };
 }

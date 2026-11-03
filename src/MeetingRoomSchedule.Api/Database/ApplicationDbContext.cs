@@ -1,7 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using MeetingRoomSchedule.Api.Common;
-using MeetingRoomSchedule.Api.Features.Todos;
-using MeetingRoomSchedule.Api.Features.Users;
 
 namespace MeetingRoomSchedule.Api.Database;
 
@@ -10,12 +8,6 @@ public sealed class ApplicationDbContext(
     IDomainEventsDispatcher domainEventsDispatcher)
     : DbContext(options)
 {
-    public DbSet<User> Users { get; set; }
-
-    public DbSet<RefreshToken> RefreshTokens { get; set; }
-
-    public DbSet<TodoItem> TodoItems { get; set; }
-
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);

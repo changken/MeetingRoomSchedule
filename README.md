@@ -6,7 +6,7 @@ A pragmatic Vertical Slice Architecture starter for **.NET 10**. A single Web AP
 
 A single `src/Web.Api` project (root namespace `Web.Api`) with everything organized around features:
 
-- **Features** (`Features/{Entity}/`) — each use case is **one file**: a `public static class {UseCase}` with a nested command/query, validator, handler, and endpoint. Sample `Todos` and `Users` features included.
+- **Features** (`Features/{Entity}/`) — each use case is **one file**: a `public static class {UseCase}` with a nested command/query, validator, handler, and endpoint.
 - **CQRS, MediatR-free** — lightweight custom `ICommand`/`IQuery` + `ICommandHandler`/`IQueryHandler` abstractions (`Common/Messaging/`), discovered by Scrutor assembly scanning.
 - **Cross-cutting concerns** — logging and validation implemented as decorators (`Common/Behaviors/`); `Result`/`Error` domain primitives and `IEndpoint` conventions in `Common/`.
 - **Persistence** (`Database/`) — EF Core + PostgreSQL (snake_case naming, migrations), `ApplicationDbContext` injected directly into handlers (no repository/`IApplicationDbContext` abstraction), entity configurations, and a domain-events dispatcher.

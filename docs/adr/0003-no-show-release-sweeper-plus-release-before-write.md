@@ -1,0 +1,30 @@
+# ADR 0003：未報到釋放用背景排程，加上寫入前在同一個交易裡先釋放
+
+- 狀態：Accepted
+- 日期：2026-10
+
+## Context
+
+Booking 過了 Check-in Window（開始後 15 分鐘）還沒報到，要變成 Released、讓出 Period。
+如果只靠背景排程，排程延遲或主機休眠（部署平台可能會縮到 0）時，應該釋放的 Booking 還是 Confirmed，會讓 exclusion constraint 繼續擋住合法的新預約。
+
+## Decision
+
+- **背景排程**：`BackgroundService` 每分鐘執行一次條件式 UPDATE，把 `status = 'confirmed'` 而且已經過了報到截止的 Booking 改成 `released`
+- **寫入前先釋放**：建立和改期 Booking 時，在同一個交易裡、寫入之前，先對目標 Room 執行同一段釋放
+- **報到和釋放互斥**：兩者都是 `WHERE status = 'confirmed'` 的條件式 UPDATE，判斷時間用同一個截止點（報到要 `now < 截止`，釋放要 `now >= 截止`）。同時發生時，靠列鎖排隊，只會有一個成功；報到失敗的那一方回 409
+- 「現在」一律由 `IDateTimeProvider` 提供，不用 DB 的 `now()`，測試才能控制時間
+
+## Consequences
+
+**好處**
+- 寫入一定正確，不受排程延遲或主機休眠影響
+- 背景排程只是讓讀取（找空房、Room Schedule、我的預約）盡快反映現況
+
+**代價**
+- 讀取最多會落後大約 1 分鐘，例如剛過截止的 Booking 在找空房時還是被算成佔用
+- 建立預約的交易裡出現釋放邏輯，**這是刻意的設計**，不要當成重複程式碼刪掉
+
+## 補充（2026-10）
+
+取消也加入同一個截止點的互斥：取消時跟建立、改期一樣先執行釋放，再做 `WHERE status = 'confirmed'` 而且「現在 < 截止」的條件式 UPDATE。過了截止、排程還沒跑的 Booking，取消的結果是 Released、回 409「預約已被釋放」，不是 Cancelled。見 `docs/domain/examples.md` 範例 5.6。

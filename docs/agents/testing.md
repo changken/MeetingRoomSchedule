@@ -22,4 +22,4 @@ wsl -d Ubuntu-26.04 --exec bash -lc "cd '/mnt/d/repo/VerticalSlice專案/Meeting
 
 ## PostgreSQL 版本
 
-`IntegrationTestWebAppFactory` 寫死 `postgres:17`。AGENTS.md 要求它跟 Supabase 專案的主版本一致，但**這一點還沒對照過 Supabase 專案的實際版本**。確認後請更新這一節。
+`IntegrationTestWebAppFactory` 寫死 `postgres:17`。Supabase 專案經 SQL 查詢確認是 17.6，主版本一致。Supabase 升大版時，要同步改這個 image tag。

@@ -81,6 +81,7 @@ public static class CancelBooking
                 """, cancellationToken);
 
             // 取消失敗也要提交：釋放已經發生，狀態必須保留為 Released（範例 5.6）
+            // commit 刻意沿用請求的 token：斷線時回滾只會讓這次釋放延後，下次寫入或排程會再釋放（ADR 0003）
             await transaction.CommitAsync(cancellationToken);
 
             Booking current = await dbContext.Set<Booking>().AsNoTracking()

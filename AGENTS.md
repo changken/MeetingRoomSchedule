@@ -112,6 +112,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 ## 測試
 
+- WSL 跑測試的指令與注意事項見 `docs/agents/testing.md`
 - 單元測試用 EF InMemory，不會執行 exclusion constraint 和列鎖。所以重疊、併發、狀態轉換互斥的規則，一律寫成整合測試（Testcontainers）
 - 整合測試自己簽 JWT、覆寫 JwtBearer 的驗證設定，不連 Supabase；Testcontainers 用的 PostgreSQL 主版本要跟 Supabase 專案一致
 - 測試方法名稱用中文描述行為，例如 `時段相接不算重疊`

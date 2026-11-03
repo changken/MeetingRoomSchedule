@@ -9,6 +9,7 @@ using MeetingRoomSchedule.Api.Common;
 using MeetingRoomSchedule.Api.Common.Behaviors;
 using MeetingRoomSchedule.Api.Common.Messaging;
 using MeetingRoomSchedule.Api.Database;
+using MeetingRoomSchedule.Api.Features.Bookings;
 using MeetingRoomSchedule.Api.Notifications;
 
 namespace MeetingRoomSchedule.Api;
@@ -30,6 +31,7 @@ public static class DependencyInjection
 
         services.TryDecorate(typeof(ICommandHandler<,>), typeof(ValidationDecorator.CommandHandler<,>));
         services.TryDecorate(typeof(ICommandHandler<>), typeof(ValidationDecorator.CommandBaseHandler<>));
+        services.TryDecorate(typeof(IQueryHandler<,>), typeof(ValidationDecorator.QueryHandler<,>));
 
         services.TryDecorate(typeof(IQueryHandler<,>), typeof(LoggingDecorator.QueryHandler<,>));
         services.TryDecorate(typeof(ICommandHandler<,>), typeof(LoggingDecorator.CommandHandler<,>));
@@ -69,6 +71,8 @@ public static class DependencyInjection
     private static IServiceCollection AddServices(this IServiceCollection services)
     {
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
+
+        services.AddScoped<INoShowReleaser, NoShowReleaser>();
 
         services.AddTransient<IDomainEventsDispatcher, DomainEventsDispatcher>();
 

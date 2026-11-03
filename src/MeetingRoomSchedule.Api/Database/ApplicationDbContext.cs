@@ -1,5 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Conventions;
+using Microsoft.EntityFrameworkCore.Metadata.Conventions.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
 using MeetingRoomSchedule.Api.Common;
+using MeetingRoomSchedule.Api.Features.Bookings;
 using MeetingRoomSchedule.Api.Features.Employees;
 using MeetingRoomSchedule.Api.Features.Rooms;
 using MeetingRoomSchedule.Api.Features.Equipment;
@@ -15,6 +19,15 @@ public sealed class ApplicationDbContext(
 
     public DbSet<Room> Rooms => Set<Room>();
     public DbSet<Equipment> Equipment => Set<Equipment>();
+
+    public DbSet<Booking> Bookings => Set<Booking>();
+    public DbSet<IdempotencyKey> IdempotencyKeys => Set<IdempotencyKey>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Conventions.Replace<ForeignKeyIndexConvention>(
+            sp => new SkipBookingOrganizerIndexConvention(sp.GetRequiredService<ProviderConventionSetBuilderDependencies>()));
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -7,6 +7,8 @@ public abstract class BaseIntegrationTest
 {
     protected BaseIntegrationTest(IntegrationTestWebAppFactory factory)
     {
+        // xunit 每個測試都會建立新的實例；在此還原假時鐘，避免測試間互相影響
+        factory.Clock.Reset();
         HttpClient = factory.CreateClient();
     }
 

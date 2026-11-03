@@ -21,8 +21,8 @@ public static class GetMyBookings
         PersonItem Organizer,
         string Subject,
         int ExpectedAttendees,
-        DateTime Start,
-        DateTime End,
+        DateTimeOffset Start,
+        DateTimeOffset End,
         string Status,
         CancellationItem? Cancellation);
 
@@ -30,7 +30,7 @@ public static class GetMyBookings
 
     public sealed record PersonItem(Guid Id, string DisplayName);
 
-    public sealed record CancellationItem(PersonItem CancelledBy, DateTime CancelledAt, string? Reason);
+    public sealed record CancellationItem(PersonItem CancelledBy, DateTimeOffset CancelledAt, string? Reason);
 
     internal sealed class Handler(ApplicationDbContext dbContext, ICurrentEmployee currentEmployee)
         : IQueryHandler<Query, PagedList<Response>>
@@ -87,7 +87,7 @@ public static class GetMyBookings
             Dictionary<Guid, string> cancellers)
         {
             CancellationItem? cancellation = b.Status == BookingStatus.Cancelled && b.CancelledBy is { } by
-                ? new CancellationItem(new PersonItem(by, cancellers[by]), b.CancelledAt!.Value, b.CancelReason)
+                ? new CancellationItem(new PersonItem(by, cancellers[by]), new DateTimeOffset(b.CancelledAt!.Value, TimeSpan.Zero), b.CancelReason)
                 : null;
 
             return new Response(
@@ -96,8 +96,8 @@ public static class GetMyBookings
                 new PersonItem(organizer.Id, organizer.DisplayName),
                 b.Subject,
                 b.ExpectedAttendees,
-                b.Period.LowerBound,
-                b.Period.UpperBound,
+                new DateTimeOffset(b.Period.LowerBound, TimeSpan.Zero),
+                new DateTimeOffset(b.Period.UpperBound, TimeSpan.Zero),
                 b.Status.ToText(),
                 cancellation);
         }

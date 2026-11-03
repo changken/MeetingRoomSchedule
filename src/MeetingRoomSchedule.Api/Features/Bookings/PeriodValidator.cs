@@ -16,9 +16,6 @@ internal sealed class PeriodValidator<T> : AbstractValidator<T>
     internal static readonly TimeSpan OpeningTime = TimeSpan.FromHours(8);
     internal static readonly TimeSpan ClosingTime = TimeSpan.FromHours(20);
 
-    // 開放時間以 Asia/Taipei 判斷（無日光節約時間），與請求帶的時區位移無關
-    private static readonly TimeZoneInfo TaipeiTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Taipei");
-
     public PeriodValidator(
         IDateTimeProvider dateTimeProvider,
         Func<T, DateTimeOffset> startSelector,
@@ -32,8 +29,8 @@ internal sealed class PeriodValidator<T> : AbstractValidator<T>
 
             void Fail(string message) => context.AddFailure("Period", message);
 
-            DateTimeOffset localStart = TimeZoneInfo.ConvertTime(start, TaipeiTimeZone);
-            DateTimeOffset localEnd = TimeZoneInfo.ConvertTime(end, TaipeiTimeZone);
+            DateTimeOffset localStart = TimeZoneInfo.ConvertTime(start, BookingRules.TaipeiTimeZone);
+            DateTimeOffset localEnd = TimeZoneInfo.ConvertTime(end, BookingRules.TaipeiTimeZone);
 
             if (!IsOnSlot(localStart) || !IsOnSlot(localEnd))
             {

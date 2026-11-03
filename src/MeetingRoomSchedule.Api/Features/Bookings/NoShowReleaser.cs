@@ -17,9 +17,6 @@ public interface INoShowReleaser
 internal sealed class NoShowReleaser(ApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
     : INoShowReleaser
 {
-    /// <summary>報到截止點：開始後 15 分鐘（與報到、取消共用同一個截止點）。</summary>
-    private static readonly TimeSpan CheckInDeadline = TimeSpan.FromMinutes(15);
-
     public async Task<int> ReleaseOverdueAsync(Guid? roomId = null, CancellationToken cancellationToken = default)
     {
         DateTime now = dateTimeProvider.UtcNow;
@@ -31,7 +28,7 @@ internal sealed class NoShowReleaser(ApplicationDbContext dbContext, IDateTimePr
             UPDATE meeting.bookings
             SET status = 'released', released_at = {now}
             WHERE status = 'confirmed'
-              AND lower(period) + {CheckInDeadline} <= {now}
+              AND lower(period) + {BookingRules.CheckInDeadline} <= {now}
               AND ({roomId}::uuid IS NULL OR room_id = {roomId}::uuid)
             """, cancellationToken);
     }

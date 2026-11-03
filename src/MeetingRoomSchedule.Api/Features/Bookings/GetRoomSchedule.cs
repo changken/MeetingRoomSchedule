@@ -16,14 +16,12 @@ public static class GetRoomSchedule
 
     public sealed record ScheduleItem(Guid Id, SchedulePeriod Period, string Subject, ScheduleOrganizer Organizer, string Status);
 
-    public sealed record SchedulePeriod(DateTime Start, DateTime End);
+    public sealed record SchedulePeriod(DateTimeOffset Start, DateTimeOffset End);
 
     public sealed record ScheduleOrganizer(Guid Id, string DisplayName);
 
     internal sealed class Handler(ApplicationDbContext dbContext) : IQueryHandler<Query, List<ScheduleItem>>
     {
-        private static readonly TimeZoneInfo Taipei = TimeZoneInfo.FindSystemTimeZoneById("Asia/Taipei");
-
         public async Task<Result<List<ScheduleItem>>> Handle(Query query, CancellationToken cancellationToken)
         {
             bool roomExists = await dbContext.Set<Room>().AnyAsync(r => r.Id == query.RoomId, cancellationToken);
@@ -33,8 +31,8 @@ public static class GetRoomSchedule
             }
 
             // Asia/Taipei 當天的 [00:00, 隔天 00:00) 換算成 UTC
-            DateTime dayStart = TimeZoneInfo.ConvertTimeToUtc(query.Date.ToDateTime(TimeOnly.MinValue), Taipei);
-            DateTime dayEnd = TimeZoneInfo.ConvertTimeToUtc(query.Date.AddDays(1).ToDateTime(TimeOnly.MinValue), Taipei);
+            DateTime dayStart = TimeZoneInfo.ConvertTimeToUtc(query.Date.ToDateTime(TimeOnly.MinValue), BookingRules.TaipeiTimeZone);
+            DateTime dayEnd = TimeZoneInfo.ConvertTimeToUtc(query.Date.AddDays(1).ToDateTime(TimeOnly.MinValue), BookingRules.TaipeiTimeZone);
             var day = new NpgsqlRange<DateTime>(dayStart, true, dayEnd, false);
 
             // 唯讀查詢：不鎖 Room、不釋放逾時的 Booking，容許最多約 1 分鐘的延遲（ADR 0003）
@@ -57,7 +55,9 @@ public static class GetRoomSchedule
             return rows
                 .Select(r => new ScheduleItem(
                     r.Id,
-                    new SchedulePeriod(r.Period.LowerBound, r.Period.UpperBound),
+                    new SchedulePeriod(
+                        new DateTimeOffset(r.Period.LowerBound, TimeSpan.Zero),
+                        new DateTimeOffset(r.Period.UpperBound, TimeSpan.Zero)),
                     r.Subject,
                     new ScheduleOrganizer(r.OrganizerId, r.DisplayName),
                     r.Status.ToText()))

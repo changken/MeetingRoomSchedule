@@ -12,7 +12,7 @@ using EquipmentEntity = MeetingRoomSchedule.Api.Features.Equipment.Equipment;
 
 namespace IntegrationTests.Rooms;
 
-/// <summary>範例 3.1–3.5：找空房（GET /rooms/available）。</summary>
+/// <summary>範例 3.1–3.6：找空房（GET /rooms/available）。</summary>
 public sealed class SearchAvailableRoomsTests(IntegrationTestWebAppFactory factory) : BaseIntegrationTest(factory)
 {
     // 現在 2026-11-02(一) 09:00 Asia/Taipei
@@ -157,6 +157,24 @@ public sealed class SearchAvailableRoomsTests(IntegrationTestWebAppFactory facto
         string[] names = await NamesAsync(await SearchAsync(f, from, from.AddHours(1), 3), f);
 
         names.ShouldBe(["A", "C"]);
+    }
+
+    [Fact]
+    public async Task 逾時未報到但釋放排程還沒跑的Booking_搜尋時仍視為佔用()
+    {
+        // 範例 3.6：現在 09:15:20（Taipei），已過 09:00 Booking 的報到截止點，但背景排程還沒釋放；
+        // 搜尋是唯讀，不負責釋放（ADR 0003），所以這間 Room 暫時不列出
+        Fixture f = await SetUpAsync();
+        Guid roomB = await InsertRoomAsync(f, "B", 8);
+        _factory.Clock.SetUtcNow(new DateTime(2026, 11, 2, 1, 15, 20, DateTimeKind.Utc));
+        DateTime bookingStart = new(2026, 11, 2, 1, 0, 0, DateTimeKind.Utc);
+        await InsertBookingAsync(roomB, bookingStart, bookingStart.AddHours(1));
+
+        // 搜尋 09:30–10:00 Taipei
+        string[] names = await NamesAsync(
+            await SearchAsync(f, bookingStart.AddMinutes(30), bookingStart.AddHours(1), 3), f);
+
+        names.ShouldBeEmpty();
     }
 
     [Fact]

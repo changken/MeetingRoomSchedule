@@ -19,6 +19,12 @@ jobs:
       - name: Build
         run: dotnet build MeetingRoomSchedule.slnx --nologo
 
-      # 整合測試用 Testcontainers，需要 runner 掛載 docker.sock
+      # 整合測試用 Testcontainers，需要 job container 內有 docker.sock。
+      # runner 的 config.yaml 要設定：
+      #   container:
+      #     options: -v /var/run/docker.sock:/var/run/docker.sock
+      #     valid_volumes:
+      #       - /var/run/docker.sock
+      # 改完要重啟 runner；若連不到 PostgreSQL 的 mapped port，再設 TESTCONTAINERS_HOST_OVERRIDE
       - name: Test
         run: dotnet test MeetingRoomSchedule.slnx --no-build --nologo

@@ -32,6 +32,7 @@ Demo 訪客可以直接在 Scalar 呼叫 `POST /auth/login`，body 帶 `email` �
 | Carol | `carol@<部署時設定的網域>` | Employee |
 | Dave | `dave@<部署時設定的網域>` | Admin（可管理 Room） |
 
+Email 的網域由設定 `DemoSeed:EmailDomain`（環境變數 `DemoSeed__EmailDomain`，預設 `demo.example.com`）決定，必須和 Supabase 上建立的 Demo 帳號一致，第一次登入時才會連結到對應的 Employee。
 實際的 Email 與密碼由部署者在 Supabase 建立帳號時決定，不放進版控；請向部署者索取，或看 demo 站公布的資訊。
 
 部署需要提供的設定（環境變數用 `__` 取代 `:`）：

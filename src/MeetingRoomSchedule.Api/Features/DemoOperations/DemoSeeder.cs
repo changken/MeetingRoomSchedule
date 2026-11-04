@@ -11,10 +11,15 @@ namespace MeetingRoomSchedule.Api.Features.DemoOperations;
 /// 全部用 upsert，可重複套用；Employee 不動 auth_user_id（保留已連結的 Account）。
 /// 與呼叫端共用同一個 DbContext：外面已開交易就加入該交易（每日重置用），否則自己開一個。
 /// </summary>
-public sealed class DemoSeeder(ApplicationDbContext db, IDateTimeProvider dateTimeProvider)
+public sealed class DemoSeeder(
+    ApplicationDbContext db, IDateTimeProvider dateTimeProvider, IConfiguration configuration)
 {
-    private static readonly string[] SeedEmployeeEmails =
-        ["alice@demo.example.com", "bob@demo.example.com", "carol@demo.example.com", "dave@demo.example.com"];
+    // Email 網域由部署設定（DemoSeed:EmailDomain）決定，要和 Supabase 建好的 Demo 帳號一致，登入時才連結得上
+    private static readonly string[] SeedEmployeeNames = ["alice", "bob", "carol", "dave"];
+
+    private readonly string[] SeedEmployeeEmails = SeedEmployeeNames
+        .Select(name => $"{name}@{configuration["DemoSeed:EmailDomain"] ?? "demo.example.com"}")
+        .ToArray();
 
     public async Task ApplyAsync(CancellationToken cancellationToken = default)
     {

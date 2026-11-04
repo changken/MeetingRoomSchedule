@@ -15,8 +15,10 @@ public static class DeactivateRoom
 {
     public sealed record Command(Guid Id) : ICommand;
 
-    internal sealed class Handler(ApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
-        : ICommandHandler<Command>
+    internal sealed class Handler(
+        ApplicationDbContext dbContext,
+        INoShowReleaser noShowReleaser,
+        IDateTimeProvider dateTimeProvider) : ICommandHandler<Command>
     {
         public async Task<Result> Handle(Command command, CancellationToken cancellationToken)
         {
@@ -36,7 +38,11 @@ public static class DeactivateRoom
 
             DateTime now = dateTimeProvider.UtcNow;
 
-            // 只讀不寫 bookings：結束時間晚於現在的 Active Booking（未來或進行中）會阻擋停用
+            // 先釋放這間 Room 已逾時沒報到的 Booking（同一個交易，ADR 0003），
+            // 免得已經等同釋放、只是排程還沒掃到的 Booking 擋住停用
+            await noShowReleaser.ReleaseOverdueAsync(command.Id, cancellationToken);
+
+            // 其餘只讀不寫 bookings：結束時間晚於現在的 Active Booking（未來或進行中）會阻擋停用
             List<ConflictingBooking> blocking = await dbContext.Set<Booking>()
                 .AsNoTracking()
                 .Where(b => b.RoomId == command.Id

@@ -77,6 +77,22 @@ public sealed class DeactivateRoomTests(IntegrationTestWebAppFactory factory) : 
     }
 
     [Fact]
+    public async Task 已過報到截止點但還沒被排程釋放的Booking_不阻擋停用()
+    {
+        // ADR 0003：停用前先釋放該 Room 逾時的 Booking；開始後 20 分鐘仍未報到，視同已釋放
+        Guid roomId = await _factory.CreateBookableRoomAsync();
+        (Employee bob, _) = await _factory.CreateEmployeeAndTokenAsync("Bob");
+        (_, string daveToken) = await _factory.CreateEmployeeAndTokenAsync("Dave", EmployeeRole.Admin);
+        _factory.Clock.SetUtcNow(ExampleStart.UtcDateTime.AddMinutes(20));
+        await _factory.InsertBookingAsync(roomId, bob.Id, ExampleStart.UtcDateTime, ExampleEnd.UtcDateTime);
+
+        HttpResponseMessage response = await DeactivateAsync(daveToken, roomId);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await IsActiveAsync(roomId)).ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task Booking剛好在現在結束_不阻擋停用()
     {
         // 邊界：結束時間「晚於」現在才阻擋；Period 是 [start, end)

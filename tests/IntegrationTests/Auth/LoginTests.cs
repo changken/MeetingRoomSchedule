@@ -88,7 +88,7 @@ public sealed class LoginTests
     }
 
     [Fact]
-    public async Task Supabase連線失敗時也回401()
+    public async Task Supabase連線失敗時回503而不是401()
     {
         var handler = new FakeSupabaseHandler(new HttpRequestException("boom"));
         HttpClient client = CreateClientWith(handler);
@@ -96,7 +96,7 @@ public sealed class LoginTests
         HttpResponseMessage response = await client.PostAsJsonAsync(
             "/auth/login", new { email = "alice@example.com", password = "pw" });
 
-        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
     }
 
     [Fact]

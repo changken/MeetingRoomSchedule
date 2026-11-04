@@ -53,6 +53,9 @@ public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program
         // 停用背景釋放排程，避免干擾測試裡手動控制的時鐘與資料
         builder.UseSetting("NoShowRelease:Enabled", "false");
 
+        // 不在啟動時套用 Demo seed，避免污染共用的測試資料
+        builder.UseSetting("DemoSeed:ApplyOnStartup", "false");
+
         // Relax rate limiting so the test suite is not throttled.
         builder.UseSetting("RateLimiting:Global:PermitLimit", "100000");
         builder.UseSetting("RateLimiting:Authentication:PermitLimit", "100000");

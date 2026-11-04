@@ -7,6 +7,7 @@ using Serilog;
 using MeetingRoomSchedule.Api;
 using MeetingRoomSchedule.Api.Common.Endpoints;
 using MeetingRoomSchedule.Api.Common.Extensions;
+using MeetingRoomSchedule.Api.Features.DemoOperations;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
@@ -36,6 +37,13 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApiWithScalar();
 
     app.ApplyMigrations();
+
+    // 本機開發套用 Demo seed（可重複套用）；整合測試會關閉
+    if (app.Configuration.GetValue<bool>("DemoSeed:ApplyOnStartup"))
+    {
+        using IServiceScope scope = app.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<DemoSeeder>().ApplyAsync();
+    }
 }
 
 /*app.MapHealthChecks("health", new HealthCheckOptions

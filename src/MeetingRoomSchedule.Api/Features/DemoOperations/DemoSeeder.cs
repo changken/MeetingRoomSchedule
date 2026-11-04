@@ -18,7 +18,8 @@ public sealed class DemoSeeder(ApplicationDbContext db, IDateTimeProvider dateTi
 
     public async Task ApplyAsync(CancellationToken cancellationToken = default)
     {
-        IDbContextTransaction? ownTransaction = db.Database.CurrentTransaction is null
+        // await using：中途丟例外時也會釋放自己開的交易（未 commit 即回滾）
+        await using IDbContextTransaction? ownTransaction = db.Database.CurrentTransaction is null
             ? await db.Database.BeginTransactionAsync(cancellationToken)
             : null;
 
@@ -31,7 +32,6 @@ public sealed class DemoSeeder(ApplicationDbContext db, IDateTimeProvider dateTi
         if (ownTransaction is not null)
         {
             await ownTransaction.CommitAsync(cancellationToken);
-            await ownTransaction.DisposeAsync();
         }
     }
 

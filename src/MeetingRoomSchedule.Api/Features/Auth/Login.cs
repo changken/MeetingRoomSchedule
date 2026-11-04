@@ -71,7 +71,8 @@ public static class Login
 }
 
 /// <summary>呼叫 Supabase Auth 密碼登入的 typed HttpClient。</summary>
-public sealed class SupabaseAuthClient(HttpClient httpClient, IConfiguration configuration)
+public sealed class SupabaseAuthClient(
+    HttpClient httpClient, IConfiguration configuration, ILogger<SupabaseAuthClient> logger)
 {
     /// <summary>成功回傳 token；Supabase 回錯誤或連線失敗一律回 null。</summary>
     internal async Task<Login.Response?> PasswordLoginAsync(
@@ -101,6 +102,8 @@ public sealed class SupabaseAuthClient(HttpClient httpClient, IConfiguration con
         }
         catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
         {
+            // 對外一律 401，但伺服器端記錄原因，方便分辨連線問題與密碼錯誤
+            logger.LogWarning(ex, "Supabase 登入呼叫失敗");
             return null;
         }
     }

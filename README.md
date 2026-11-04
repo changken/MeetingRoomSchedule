@@ -20,6 +20,25 @@ A single `src/Web.Api` project (root namespace `Web.Api`) with everything organi
   - Unit testing (`Web.Api.UnitTests`)
   - Integration testing with **Testcontainers** (`IntegrationTests`)
 
+## Demo 帳號與登入
+
+Demo 訪客可以直接在 Scalar 呼叫 `POST /auth/login`，body 帶 `email` 與 `password`，回傳 `accessToken` 與 `expiresIn`（秒）。
+再把 `accessToken` 填進 Scalar 的 Bearer 授權即可操作其他端點。不提供 refresh，token 過期就重新登入；登入有速率限制（authentication policy）。
+
+| 帳號 | Email | 角色 |
+|---|---|---|
+| Alice | `alice@<部署時設定的網域>` | Employee |
+| Bob | `bob@<部署時設定的網域>` | Employee |
+| Carol | `carol@<部署時設定的網域>` | Employee |
+| Dave | `dave@<部署時設定的網域>` | Admin（可管理 Room） |
+
+實際的 Email 與密碼由部署者在 Supabase 建立帳號時決定，不放進版控；請向部署者索取，或看 demo 站公布的資訊。
+
+部署需要提供的設定（環境變數用 `__` 取代 `:`）：
+
+- `Supabase:Url`：Supabase 專案網址
+- `Supabase:AnonKey`：Supabase 專案的 anon key（登入代理呼叫 Supabase Auth 用）
+
 ## Getting started
 
 ```bash

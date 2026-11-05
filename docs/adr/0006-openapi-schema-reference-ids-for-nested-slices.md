@@ -18,31 +18,7 @@
 
 在 `ServiceCollectionExtensions.AddOpenApiWithAuth` 中配置 `options.CreateSchemaReferenceId` 自訂委派：
 
-```csharp
-options.CreateSchemaReferenceId = CreateSchemaReferenceId;
-```
-
-```csharp
-private static string? CreateSchemaReferenceId(JsonTypeInfo typeInfo)
-{
-    string? id = OpenApiOptions.CreateDefaultSchemaReferenceId(typeInfo);
-    if (id is null)
-    {
-        return null;
-    }
-
-    Stack<string> prefixes = new();
-    for (Type? declaringType = typeInfo.Type.DeclaringType; declaringType is not null; declaringType = declaringType.DeclaringType)
-    {
-        if (declaringType.Name != "Endpoint")
-        {
-            prefixes.Push(declaringType.Name);
-        }
-    }
-
-    return string.Concat(prefixes) + id;
-}
-```
+實作在 `ServiceCollectionExtensions.cs` 的 `CreateSchemaReferenceId`，規則如下（程式碼以原始檔為準，這裡不重貼）：
 
 - 透過 `declaringType` 往外層層回溯，使用 `Stack<string>` 保證從外到內的前綴順序
 - 過濾掉單純作為組織層級的 `Endpoint` 容器類別
@@ -58,14 +34,19 @@ private static string? CreateSchemaReferenceId(JsonTypeInfo typeInfo)
 |---|---|
 | 手動為每個 Slice 的 DTO 取不重複名稱（例如 `CreateRoomRequest`、`CreateRoomResponse`） | 破壞 VSA 單檔封裝的乾淨度與一致性，在同一個類別內重複宣告 Feature 名稱造成冗餘雜訊 |
 | 使用 `AddDocumentTransformer` 事後走訪 `Components.Schemas` 並遞迴修補 `$ref` | 程式碼龐大（需要處理 Paths、Operations、Responses、RequestBody、以及 Schemas 內部的屬性與巢狀參考），脆弱且難以維護，極容易漏掉特定組合（如 `allOf`、陣列、字典等） |
-| 設定 `options.CreateSchemaReferenceId`（採用） | 微軟官方為此場景設計的原生擴充點，在產生 Schema ID 的當下即完成唯一命名，OpenAPI 生成與內部所有 `$ref` 參照天生一致，程式碼簡潔且零副作用 |
+| 設定 `options.CreateSchemaReferenceId`（採用） | 微軟官方為此場景設計的原生擴充點，在產生 Schema ID 的當下即完成唯一命名，OpenAPI 生成與內部所有 `$ref` 參照天生一致，程式碼簡潔 |
 
 ## Consequences
 
 **好處**
-- 從源頭解決命名碰撞，不需要額外維護複雜的 Document Transformer。
+- 在產生 ID 的當下解決一般嵌套型別的命名碰撞，不需要額外維護複雜的 Document Transformer。
 - 完整保留 Vertical Slice 架構的內部簡潔命名慣例（Slice 內直接寫 `Request`、`Response` 即可）。
 - 在 Scalar API 文件中產生具語意、清晰且不衝突的 Schema ID。
 
 **代價**
 - 需遵循外層靜態類別為 Feature 名稱的命名慣例；若類別巢狀層級過深前綴會加長（目前透過略過 `Endpoint` 已確保格式為 `{Feature}{DTO}`）。
+- 對外的 schema 名稱整體改變（例如 `Request` → `CreateRoomRequest`），依賴舊名稱的 client 產生器會看到差異
+- 用型別名稱 `Endpoint` 這個字串判斷要略過的容器，改名時要一起改
+- 沒有碰撞偵測：`FooBar.Response` 和 `Foo.BarResponse` 都會變成 `FooBarResponse`
+- 泛型型別只有外層宣告型別會加前綴，型別參數不會。例如 `PagedList<Response>` 的 ID 是 `PagedListOfResponse`；目前只有一個 slice 使用所以沒有撞名，第二個 slice 用到時才會碰撞，到時要再處理
+- 沒有測試檢查 OpenAPI 文件裡的 schema 名稱是否重複；這是刻意的取捨，規模小、要改的人看 Scalar 就會發現

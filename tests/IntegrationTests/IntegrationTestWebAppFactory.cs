@@ -58,6 +58,8 @@ public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program
 
         // 不在啟動時套用 Demo seed，避免污染共用的測試資料
         builder.UseSetting("DemoSeed:ApplyOnStartup", "false");
+        // 固定網域，避免被本機 user-secrets 的 DemoSeed:EmailDomain 影響測試
+        builder.UseSetting("DemoSeed:EmailDomain", "demo.example.com");
 
         builder.UseSetting("DemoReset:Secret", DemoResetSecret);
 

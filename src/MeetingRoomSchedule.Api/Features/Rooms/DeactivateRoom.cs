@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using NpgsqlTypes;
 using MeetingRoomSchedule.Api.Authorization;
 using MeetingRoomSchedule.Api.Common;
 using MeetingRoomSchedule.Api.Common.Endpoints;
@@ -42,23 +43,28 @@ public static class DeactivateRoom
             // 免得已經等同釋放、只是排程還沒掃到的 Booking 擋住停用
             await noShowReleaser.ReleaseOverdueAsync(command.Id, cancellationToken);
 
+            // [now, ∞) 與 Period 有重疊 ⇔ 結束時間晚於現在（Period 是半開區間，剛好在現在結束的不算）
+            var stillRunningOrFuture = new NpgsqlRange<DateTime>(now, true, false, default, false, true);
+
             // 其餘只讀不寫 bookings：結束時間晚於現在的 Active Booking（未來或進行中）會阻擋停用
             List<ConflictingBooking> blocking = await dbContext.Set<Booking>()
                 .AsNoTracking()
                 .Where(b => b.RoomId == command.Id
                     && (b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.CheckedIn)
-                    && b.Period.UpperBound > now)
+                    && b.Period.Overlaps(stillRunningOrFuture))
                 .Join(
                     dbContext.Set<Employee>(),
                     b => b.OrganizerId,
                     e => e.Id,
-                    (b, e) => new ConflictingBooking(
-                        b.Id,
-                        b.Period.LowerBound,
-                        b.Period.UpperBound,
-                        b.Subject,
-                        new ConflictingOrganizer(e.Id, e.DisplayName)))
-                .OrderBy(b => b.Start)
+                    (b, e) => new { Booking = b, Organizer = e })
+                // 排序要在投影成 ConflictingBooking 之前，EF 才翻得成 SQL
+                .OrderBy(x => x.Booking.Period.LowerBound)
+                .Select(x => new ConflictingBooking(
+                    x.Booking.Id,
+                    x.Booking.Period.LowerBound,
+                    x.Booking.Period.UpperBound,
+                    x.Booking.Subject,
+                    new ConflictingOrganizer(x.Organizer.Id, x.Organizer.DisplayName)))
                 .ToListAsync(cancellationToken);
 
             if (blocking.Count > 0)

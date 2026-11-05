@@ -28,3 +28,7 @@ Booking 過了 Check-in Window（開始後 15 分鐘）還沒報到，要變成 
 ## 補充（2026-10）
 
 取消也加入同一個截止點的互斥：取消時跟建立、改期一樣先執行釋放，再做 `WHERE status = 'confirmed'` 而且「現在 < 截止」的條件式 UPDATE。過了截止、排程還沒跑的 Booking，取消的結果是 Released、回 409「預約已被釋放」，不是 Cancelled。見 `docs/domain/examples.md` 範例 5.6。
+
+## 補充（2026-11）
+
+停用 Room 也在同一個交易裡、判斷有沒有 Active Booking 之前，先對該 Room 執行同一段釋放。已過截止、排程還沒跑的 Booking 本來就該是 Released，不該擋住停用。停用不會寫入新的 Booking，所以這裡只是讓判斷基於正確的狀態。

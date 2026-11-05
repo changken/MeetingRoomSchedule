@@ -97,7 +97,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 - 同一間 Room 的 Active Booking 不能重疊，這只靠 DB 的 exclusion constraint 保證；捕捉 23P01，再查一次衝突的 Booking，回 409 並附上它（ADR 0001）
 - Period 一律是半開區間 `[start, end)`；DB 用 `tstzrange`／`timestamptz` 存 UTC；開放時間用 Asia/Taipei 判斷；「現在」一律來自 `IDateTimeProvider`
-- 建立和改期時，在同一個交易裡依序：用 `FOR SHARE` 鎖住 Room 並確認它是啟用的、釋放該 Room 已逾時的 Booking、寫入；停用 Room 和調整容量時用 `FOR UPDATE`（ADR 0003、context-map）
+- 建立和改期時，在同一個交易裡依序：用 `FOR SHARE` 鎖住 Room 並確認它是啟用的、釋放該 Room 已逾時的 Booking、寫入；停用 Room 和調整容量時用 `FOR UPDATE`，停用 Room 時一樣先釋放該 Room 已逾時的 Booking，再判斷有沒有 Active Booking 擋著（ADR 0003、context-map）
 - 報到、取消和釋放都是 `WHERE status = 'confirmed'` 的條件式 UPDATE，三者用同一個截止點（開始後 15 分鐘）互斥：報到和取消要在截止前，釋放要在截止後；取消時先執行釋放，過了截止點就回 409「預約已被釋放」
 - 改期是對同一筆 Booking 的一次 UPDATE，保留同一個 Id
 - 建立 Booking 的冪等存在 DB，跟建立寫在同一個交易，重試時回傳原本那一筆（ADR 0005）。這個端點不套用模板的 `IdempotencyFilter`

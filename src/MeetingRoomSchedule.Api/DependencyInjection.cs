@@ -9,7 +9,9 @@ using MeetingRoomSchedule.Api.Common;
 using MeetingRoomSchedule.Api.Common.Behaviors;
 using MeetingRoomSchedule.Api.Common.Messaging;
 using MeetingRoomSchedule.Api.Database;
+using MeetingRoomSchedule.Api.Features.Auth;
 using MeetingRoomSchedule.Api.Features.Bookings;
+using MeetingRoomSchedule.Api.Features.DemoOperations;
 using MeetingRoomSchedule.Api.Notifications;
 
 namespace MeetingRoomSchedule.Api;
@@ -73,6 +75,11 @@ public static class DependencyInjection
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
 
         services.AddScoped<INoShowReleaser, NoShowReleaser>();
+
+        services.AddScoped<DemoSeeder>();
+
+        // Demo 登入代理呼叫 Supabase Auth 用的 typed HttpClient
+        services.AddHttpClient<SupabaseAuthClient>();
 
         // 背景排程每分鐘釋放逾時 Booking；NoShowRelease:Enabled=false 可停用（整合測試使用）
         services.AddHostedService(sp => new NoShowReleaseWorker(

@@ -24,6 +24,9 @@ public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program
         .WithPassword("postgres")
         .Build();
 
+    /// <summary>測試用的每日重置密鑰（寫入設定 DemoReset:Secret）。</summary>
+    public const string DemoResetSecret = "test-reset-secret";
+
     // 假時鐘：取代應用程式的 IDateTimeProvider，測試可設定任意 UTC 時間
     public FakeDateTimeProvider Clock { get; } = new();
 
@@ -52,6 +55,13 @@ public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program
 
         // 停用背景釋放排程，避免干擾測試裡手動控制的時鐘與資料
         builder.UseSetting("NoShowRelease:Enabled", "false");
+
+        // 不在啟動時套用 Demo seed，避免污染共用的測試資料
+        builder.UseSetting("DemoSeed:ApplyOnStartup", "false");
+        // 固定網域，避免被本機 user-secrets 的 DemoSeed:EmailDomain 影響測試
+        builder.UseSetting("DemoSeed:EmailDomain", "demo.example.com");
+
+        builder.UseSetting("DemoReset:Secret", DemoResetSecret);
 
         // Relax rate limiting so the test suite is not throttled.
         builder.UseSetting("RateLimiting:Global:PermitLimit", "100000");

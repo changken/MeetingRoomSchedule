@@ -38,3 +38,7 @@ MVP 要部署成公開 demo，需要登入。模板內建了自己簽的 JWT、r
 - Supabase 依 IP 計算登入頻率限制，所有透過登入代理的訪客都會算在我們伺服器的 IP 上。demo 流量小，可以接受
 - 要拆掉模板的身分功能，之後模板的更新就不能直接套用到這部分
 - 如果資料表不小心放在 `public`、又沒開 RLS，任何拿到 anon key 的人都能直接讀寫；所以 `meeting` schema 和關閉 Data API 兩件事都要做
+
+## 補充（2026-11）：Demo 登入代理的錯誤對應
+
+`POST /auth/login` 只有帳密被 Supabase 拒絕時回 401；Supabase 連不上或回 5xx 時回 503。兩種情況都不轉傳 Supabase 的訊息。這樣訪客能分辨「密碼錯」和「服務暫時不可用」，也不會把 Supabase 的內部錯誤洩漏出去。

@@ -8,7 +8,7 @@ on:
 
 jobs:
   reset:
-    runs-on: docker
+    runs-on: ubuntu-latest
     steps:
       - name: 呼叫 POST /demo/reset
         env:

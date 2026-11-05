@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Forgejo 預設從 data.forgejo.org 取 action；setup-dotnet 不一定有，直接指向 GitHub
+      - uses: https://github.com/actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build MeetingRoomSchedule.slnx --nologo
+
+      # 整合測試用 Testcontainers，需要 job container 內有 docker.sock。
+      # runner 的 config.yaml 要設定：
+      #   container:
+      #     options: -v /var/run/docker.sock:/var/run/docker.sock
+      #     valid_volumes:
+      #       - /var/run/docker.sock
+      # 改完要重啟 runner；若連不到 PostgreSQL 的 mapped port，再設 TESTCONTAINERS_HOST_OVERRIDE
+      - name: Test
+        run: dotnet test MeetingRoomSchedule.slnx --no-build --nologo

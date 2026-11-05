@@ -85,7 +85,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - `docs/domain/examples.md`：規則語意以這份為準。動到 Booking 的任何規則前先讀，每個範例對應一個整合測試
 - `docs/domain/erd.md`：改 schema、寫 migration、寫 entity configuration 之前先讀
 - `docs/domain/context-map.md`：判斷一段程式碼屬於哪個 context、誰主導
-- `docs/adr/`：0001 用 exclusion constraint 防重疊、0002 EF migrations 加 raw SQL、0003 未報到釋放的方式、0004 Supabase Auth、0005 冪等回傳原本那筆。改變相關做法前先讀對應的 ADR
+- `docs/adr/`：0001 用 exclusion constraint 防重疊、0002 EF migrations 加 raw SQL、0003 未報到釋放的方式、0004 Supabase Auth、0005 冪等回傳原本那筆、0006 OpenAPI Schema 命名防撞。改變相關做法前先讀對應的 ADR
 
 ## 分工
 

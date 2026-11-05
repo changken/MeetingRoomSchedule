@@ -32,7 +32,8 @@ WebApplication app = builder.Build();
 
 app.MapEndpoints();
 
-if (app.Environment.IsDevelopment())
+// Demo 部署成 Testing 環境：Scalar、migration、seed 與 Development 一致
+if (app.Environment.IsDemoEnvironment())
 {
     app.MapOpenApiWithScalar();
 

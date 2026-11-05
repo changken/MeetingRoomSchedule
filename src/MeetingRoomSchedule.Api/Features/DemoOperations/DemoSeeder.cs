@@ -21,6 +21,17 @@ public sealed class DemoSeeder(
         .Select(name => $"{name}@{configuration["DemoSeed:EmailDomain"] ?? "demo.example.com"}")
         .ToArray();
 
+    // Equipment 以 code、Room 以 name 為 key；upsert 與重置時刪除「非 seed」的資料共用這兩份清單
+    private static readonly (string Code, string Name)[] SeedEquipment =
+        [("whiteboard", "白板"), ("projector", "投影機"), ("video-conference", "視訊設備")];
+
+    private static readonly (string Name, int Capacity, string[] Codes)[] SeedRooms =
+    [
+        ("小會議室 A", 4, ["whiteboard"]),
+        ("中會議室 B", 8, ["projector", "video-conference"]),
+        ("大會議廳 C", 20, ["projector", "video-conference"])
+    ];
+
     public async Task ApplyAsync(CancellationToken cancellationToken = default)
     {
         // await using：中途丟例外時也會釋放自己開的交易（未 commit 即回滾）
@@ -38,6 +49,19 @@ public sealed class DemoSeeder(
         {
             await ownTransaction.CommitAsync(cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// 每日重置用：刪除訪客新增的 Room 與 Equipment，回到 seed 的樣子（demo 資料可丟棄，保留歷史是 prod 的事）。
+    /// 呼叫前必須已清掉 Booking（FK 指向 rooms）；room_equipment 會跟著 Room／Equipment 一起 cascade 刪除。
+    /// </summary>
+    public async Task DeleteNonSeedCatalogAsync(CancellationToken cancellationToken = default)
+    {
+        string[] roomNames = SeedRooms.Select(r => r.Name).ToArray();
+        string[] equipmentCodes = SeedEquipment.Select(e => e.Code).ToArray();
+
+        await db.Database.ExecuteSqlAsync($"DELETE FROM meeting.rooms WHERE name <> ALL({roomNames})", cancellationToken);
+        await db.Database.ExecuteSqlAsync($"DELETE FROM meeting.equipment WHERE code <> ALL({equipmentCodes})", cancellationToken);
     }
 
     // 以 lower(email) 為 key；衝突時只更新名稱與角色，不碰 auth_user_id
@@ -64,9 +88,7 @@ public sealed class DemoSeeder(
     // Equipment 以 code、Room 以 name 為 key；Room 還原成啟用，並重設 Equipment 關聯
     private async Task UpsertEquipmentAndRoomsAsync(DateTime now, CancellationToken ct)
     {
-        (string Code, string Name)[] equipment =
-            [("whiteboard", "白板"), ("projector", "投影機"), ("video-conference", "視訊設備")];
-        foreach ((string code, string name) in equipment)
+        foreach ((string code, string name) in SeedEquipment)
         {
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO meeting.equipment (id, code, name) VALUES ({Guid.NewGuid()}, {code}, {name})
@@ -74,13 +96,7 @@ public sealed class DemoSeeder(
                 """, ct);
         }
 
-        (string Name, int Capacity, string[] Codes)[] rooms =
-        [
-            ("小會議室 A", 4, ["whiteboard"]),
-            ("中會議室 B", 8, ["projector", "video-conference"]),
-            ("大會議廳 C", 20, ["projector", "video-conference"])
-        ];
-        foreach ((string name, int capacity, string[] codes) in rooms)
+        foreach ((string name, int capacity, string[] codes) in SeedRooms)
         {
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO meeting.rooms (id, name, capacity, is_active, created_at, updated_at)

@@ -92,6 +92,61 @@ public sealed class DemoResetTests(IntegrationTestWebAppFactory factory) : BaseI
     }
 
     [Fact]
+    public async Task 非Demo環境即使密鑰正確也回404且不動資料()
+    {
+        await ApplySeedAsync();
+        using WebApplicationFactory<Program> production = _factory.WithWebHostBuilder(b => b.UseEnvironment("Production"));
+        using HttpClient client = production.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/demo/reset");
+        request.Headers.Add(SecretHeader, IntegrationTestWebAppFactory.DemoResetSecret);
+
+        HttpResponseMessage response = await client.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        using IServiceScope scope = _factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        (await db.Bookings.CountAsync()).ShouldBe(3);
+    }
+
+    [Fact]
+    public async Task Testing環境密鑰正確時可以重置()
+    {
+        await ApplySeedAsync();
+        using WebApplicationFactory<Program> testing = _factory.WithWebHostBuilder(b => b.UseEnvironment("Testing"));
+        using HttpClient client = testing.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/demo/reset");
+        request.Headers.Add(SecretHeader, IntegrationTestWebAppFactory.DemoResetSecret);
+
+        HttpResponseMessage response = await client.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task 重置後_訪客新增的Room與Equipment被刪除_seed的保留()
+    {
+        await ApplySeedAsync();
+        using (IServiceScope scope = _factory.Services.CreateScope())
+        {
+            ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO meeting.rooms (id, name, capacity, is_active, created_at, updated_at)
+                VALUES ({Guid.NewGuid()}, '訪客的房間', 5, true, now(), now())
+                """);
+            await db.Database.ExecuteSqlAsync(
+                $"INSERT INTO meeting.equipment (id, code, name) VALUES ({Guid.NewGuid()}, 'visitor-gear', '訪客的設備')");
+        }
+
+        HttpResponseMessage response = await ResetAsync(IntegrationTestWebAppFactory.DemoResetSecret);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        using IServiceScope check = _factory.Services.CreateScope();
+        ApplicationDbContext verify = check.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        (await verify.Rooms.Select(r => r.Name).ToListAsync()).ShouldBe(SeedRoomNames, ignoreOrder: true);
+        (await verify.Equipment.Select(e => e.Code).ToListAsync()).ShouldBe(SeedEquipmentCodes, ignoreOrder: true);
+    }
+
+    [Fact]
     public async Task 密鑰正確時_清除舊Booking與idempotency_keys並還原Room_Equipment與seed_Booking()
     {
         _factory.Clock.SetUtcNow(ExampleNow); // 2026-11-02（一）09:00 Asia/Taipei

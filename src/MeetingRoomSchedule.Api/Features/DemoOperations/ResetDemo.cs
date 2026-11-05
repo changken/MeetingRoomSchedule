@@ -8,7 +8,8 @@ using Microsoft.EntityFrameworkCore.Storage;
 namespace MeetingRoomSchedule.Api.Features.DemoOperations;
 
 /// <summary>
-/// 每日重置：同一個交易內清掉所有 Booking 與 idempotency keys，再套用 seed（還原 Room、Equipment、Employee，重建 seed Booking）。
+/// 每日重置：同一個交易內清掉所有 Booking、idempotency keys 與訪客新增的 Room／Equipment，再套用 seed（還原 Room、Equipment、Employee，重建 seed Booking）。
+/// 只在 Development／Testing 環境開放（<see cref="DemoEnvironment.IsDemoEnvironment"/>）。
 /// 密鑰放在設定 DemoReset:Secret（部署時提供，不進版控），由 X-Demo-Reset-Secret header 帶入；
 /// 沒帶、不對、或部署沒設定密鑰一律回 404，不讓人知道這個端點存在。
 /// </summary>
@@ -22,12 +23,15 @@ public static class ResetDemo
         {
             app.MapPost("demo/reset", async (
                 HttpContext httpContext,
+                IWebHostEnvironment environment,
                 IConfiguration configuration,
                 ApplicationDbContext db,
                 DemoSeeder seeder,
                 CancellationToken cancellationToken) =>
             {
-                if (!IsSecretValid(configuration["DemoReset:Secret"], httpContext.Request.Headers[SecretHeader].ToString()))
+                // 只在 Development／Testing 環境開放；其餘環境即使密鑰正確也當作端點不存在
+                if (!environment.IsDemoEnvironment()
+                    || !IsSecretValid(configuration["DemoReset:Secret"], httpContext.Request.Headers[SecretHeader].ToString()))
                 {
                     return Results.NotFound();
                 }
@@ -38,6 +42,7 @@ public static class ResetDemo
                 // idempotency_keys 要先刪（FK 指向 bookings）
                 await db.Database.ExecuteSqlAsync($"DELETE FROM meeting.idempotency_keys", cancellationToken);
                 await db.Database.ExecuteSqlAsync($"DELETE FROM meeting.bookings", cancellationToken);
+                await seeder.DeleteNonSeedCatalogAsync(cancellationToken);
                 await seeder.ApplyAsync(cancellationToken);
 
                 await transaction.CommitAsync(cancellationToken);

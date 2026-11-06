@@ -38,3 +38,6 @@
 *.zip      binary
 *.tar      binary
 *.gz       binary
+
+*.sh       text eol=lf
+.env.example text eol=lf

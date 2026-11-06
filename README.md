@@ -49,6 +49,8 @@ cp .env.example .env        # 填入 Supabase 連線、anon key、Email 網域�
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
+第一次設定可以跑 `bash scripts/setup-deploy.sh`：它會依序帶你到 Supabase、Cloudflare 取值、產生 `.env`、傳到主機並啟動。這個腳本要開瀏覽器，請在自己的電腦上跑，不是在主機上。
+
 - **環境**：部署成 `Testing`，因為 Scalar 與啟動時的 migration、seed 只在 Development／Testing 開放
 - **資料庫連線**：連 Supabase 一律用 Session pooler（5432，IPv4）
 - **對外**：API 容器不開放埠，只透過 Cloudflare Tunnel 對外；tunnel 的 public hostname 指向 `http://api:8080`。rate limit 依 `X-Forwarded-For` 區分訪客，所以不能讓人繞過 tunnel 直接連到容器

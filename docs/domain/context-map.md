@@ -9,7 +9,7 @@
 | **Booking** | Core | 建立、取消、改期、報到、未報到釋放；找空房、Room Schedule、我的預約 | 寫入路徑（建立、取消、改期、報到、釋放）由人主導；查詢由 AI 產生、人審 |
 | **Room Catalog** | Supporting | Room、Equipment、停用與重新啟用 Room | CRUD，AI 產生 |
 | **Identity** | Generic | Supabase Auth、`employees`、角色與 permission、登入代理 | 外部服務加上一層薄薄的整合（ADR 0004），AI 產生 |
-| **Demo Operations** | Generic | seed、每日重置（硬刪 Booking 與訪客新增的 Room、Equipment 回到 seed；只在 Development/Testing 環境開放；歷史保留是 prod 的事） | AI 產生 |
+| **Demo Operations** | Generic | seed（啟動時套用；Scalar 與自動 migration 只在 Development/Testing 環境開放）；訪客留下的資料由人手動清理 | AI 產生 |
 
 ## 關係
 

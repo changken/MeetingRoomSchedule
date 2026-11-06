@@ -34,7 +34,7 @@ MVP 要部署成公開 demo，需要登入。模板內建了自己簽的 JWT、r
 - `employees` 不依賴供應商的 schema，整合測試可以自己簽 JWT、覆寫 JwtBearer 的驗證設定，不用連 Supabase
 
 **代價**
-- Supabase 免費專案如果 7 天內活動太少會被暫停，要手動恢復；靠每天的 demo 重置維持活動
+- Supabase 免費專案如果 7 天內活動太少會被暫停，要手動恢復；應用程式只要在跑，`NoShowReleaseWorker` 每分鐘對資料庫的操作就會維持活動
 - Supabase 依 IP 計算登入頻率限制，所有透過登入代理的訪客都會算在我們伺服器的 IP 上。demo 流量小，可以接受
 - 要拆掉模板的身分功能，之後模板的更新就不能直接套用到這部分
 - 如果資料表不小心放在 `public`、又沒開 RLS，任何拿到 anon key 的人都能直接讀寫；所以 `meeting` schema 和關閉 Data API 兩件事都要做

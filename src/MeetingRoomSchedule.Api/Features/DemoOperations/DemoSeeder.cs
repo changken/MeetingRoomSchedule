@@ -9,7 +9,7 @@ namespace MeetingRoomSchedule.Api.Features.DemoOperations;
 /// <summary>
 /// Demo seed：examples.md 共用前提的 Room、Equipment、Employee，加上相對於「現在」的 Booking。
 /// 全部用 upsert，可重複套用；Employee 不動 auth_user_id（保留已連結的 Account）。
-/// 與呼叫端共用同一個 DbContext：外面已開交易就加入該交易（每日重置用），否則自己開一個。
+/// 與呼叫端共用同一個 DbContext：外面已開交易就加入該交易，否則自己開一個。
 /// </summary>
 public sealed class DemoSeeder(
     ApplicationDbContext db, IDateTimeProvider dateTimeProvider, IConfiguration configuration)
@@ -21,7 +21,7 @@ public sealed class DemoSeeder(
         .Select(name => $"{name}@{configuration["DemoSeed:EmailDomain"] ?? "demo.example.com"}")
         .ToArray();
 
-    // Equipment 以 code、Room 以 name 為 key；upsert 與重置時刪除「非 seed」的資料共用這兩份清單
+    // Equipment 以 code、Room 以 name 為 key
     private static readonly (string Code, string Name)[] SeedEquipment =
         [("whiteboard", "白板"), ("projector", "投影機"), ("video-conference", "視訊設備")];
 
@@ -49,19 +49,6 @@ public sealed class DemoSeeder(
         {
             await ownTransaction.CommitAsync(cancellationToken);
         }
-    }
-
-    /// <summary>
-    /// 每日重置用：刪除訪客新增的 Room 與 Equipment，回到 seed 的樣子（demo 資料可丟棄，保留歷史是 prod 的事）。
-    /// 呼叫前必須已清掉 Booking（FK 指向 rooms）；room_equipment 會跟著 Room／Equipment 一起 cascade 刪除。
-    /// </summary>
-    public async Task DeleteNonSeedCatalogAsync(CancellationToken cancellationToken = default)
-    {
-        string[] roomNames = SeedRooms.Select(r => r.Name).ToArray();
-        string[] equipmentCodes = SeedEquipment.Select(e => e.Code).ToArray();
-
-        await db.Database.ExecuteSqlAsync($"DELETE FROM meeting.rooms WHERE name <> ALL({roomNames})", cancellationToken);
-        await db.Database.ExecuteSqlAsync($"DELETE FROM meeting.equipment WHERE code <> ALL({equipmentCodes})", cancellationToken);
     }
 
     // 以 lower(email) 為 key；衝突時只更新名稱與角色，不碰 auth_user_id

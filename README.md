@@ -40,6 +40,23 @@ Email 的網域由設定 `DemoSeed:EmailDomain`（環境變數 `DemoSeed__EmailD
 - `Supabase:Url`：Supabase 專案網址
 - `Supabase:AnonKey`：Supabase 專案的 anon key（登入代理呼叫 Supabase Auth 用）
 
+## 部署
+
+Demo 放在一台 Linux 主機（Oracle A1 或家中 N100）上，用 Docker Compose 跑 API 與 cloudflared；資料庫和登入用 Supabase。
+
+```bash
+cp .env.example .env        # 填入 Supabase 連線、anon key、Email 網域、tunnel token
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+- **環境**：部署成 `Testing`，因為 Scalar 與啟動時的 migration、seed 只在 Development／Testing 開放
+- **資料庫連線**：連 Supabase 一律用 Session pooler（5432，IPv4）
+- **對外**：API 容器不開放埠，只透過 Cloudflare Tunnel 對外；tunnel 的 public hostname 指向 `http://api:8080`。rate limit 依 `X-Forwarded-For` 區分訪客，所以不能讓人繞過 tunnel 直接連到容器
+- **ARM**：Dockerfile 沒有寫死架構，在 Oracle A1（arm64）上直接建置即可
+- **Supabase 保持活動**：應用程式在跑時，`NoShowReleaseWorker` 每分鐘會操作資料庫，Free 專案因此不會因閒置被暫停
+- **更新**：`git pull` 後重跑上面的 `docker compose ... up -d --build`
+- **清理資料**：不再有每日重置，訪客留下的資料需要時手動清理
+
 ## Getting started
 
 ```bash

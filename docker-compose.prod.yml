@@ -1,0 +1,32 @@
+# Demo 部署用（Oracle A1／N100 通用）：API + cloudflared。
+# 資料庫與身分驗證都在 Supabase，這裡不跑 PostgreSQL。
+# 用法：cp .env.example .env，填好後 docker compose -f docker-compose.prod.yml up -d --build
+name: meetingroom
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: src/MeetingRoomSchedule.Api/Dockerfile
+    restart: unless-stopped
+    # 不對外開放埠：只有同一個 compose 網路裡的 cloudflared 連得到。
+    # rate limit 信任 X-Forwarded-For，前提就是沒有人能繞過 cloudflared 直接連進來。
+    environment:
+      # Scalar 與自動 migration 只在 Development／Testing 開放，demo 因此部署成 Testing
+      ASPNETCORE_ENVIRONMENT: Testing
+      ConnectionStrings__Database: ${DATABASE_CONNECTION_STRING:?請在 .env 設定 DATABASE_CONNECTION_STRING}
+      Supabase__Url: ${SUPABASE_URL:?請在 .env 設定 SUPABASE_URL}
+      Supabase__AnonKey: ${SUPABASE_ANON_KEY:?請在 .env 設定 SUPABASE_ANON_KEY}
+      # 啟動時套用 seed（可重複套用）；Email 網域要和 Supabase 上建立的 Demo 帳號一致
+      DemoSeed__ApplyOnStartup: "true"
+      DemoSeed__EmailDomain: ${DEMO_EMAIL_DOMAIN:?請在 .env 設定 DEMO_EMAIL_DOMAIN}
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    # Public hostname 的 Service 在 Cloudflare Dashboard 設成 http://api:8080
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?請在 .env 設定 TUNNEL_TOKEN}
+    depends_on:
+      - api

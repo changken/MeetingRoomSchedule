@@ -137,6 +137,28 @@ public sealed class LoginTests
         (await client.PostAsJsonAsync("/auth/login", payload)).StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
     }
 
+    [Fact]
+    public async Task 經過代理時_速率限制依X_Forwarded_For的來源IP分開計算()
+    {
+        var handler = new FakeSupabaseHandler(HttpStatusCode.OK, """{"access_token":"t","expires_in":60}""");
+        HttpClient client = CreateClientWith(handler, authPermitLimit: 1);
+
+        // cloudflared 後面所有訪客的連線 IP 都一樣，要靠 X-Forwarded-For 區分
+        (await LoginFromAsync(client, "203.0.113.1")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await LoginFromAsync(client, "203.0.113.2")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await LoginFromAsync(client, "203.0.113.1")).StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+    }
+
+    private static async Task<HttpResponseMessage> LoginFromAsync(HttpClient client, string forwardedFor)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/auth/login")
+        {
+            Content = JsonContent.Create(new { email = "alice@example.com", password = "pw" })
+        };
+        request.Headers.Add("X-Forwarded-For", forwardedFor);
+        return await client.SendAsync(request);
+    }
+
     private sealed class FakeSupabaseHandler : HttpMessageHandler
     {
         private readonly HttpStatusCode _status;

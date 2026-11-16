@@ -11,20 +11,67 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Forgejo 預設從 data.forgejo.org 取 action；setup-dotnet 不一定有，直接指向 GitHub
-      - uses: https://github.com/actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
 
       - name: Build
         run: dotnet build MeetingRoomSchedule.slnx --nologo
 
-      # 整合測試用 Testcontainers，需要 job container 內有 docker.sock。
-      # runner 的 config.yaml 要設定：
-      #   container:
-      #     options: -v /var/run/docker.sock:/var/run/docker.sock
-      #     valid_volumes:
-      #       - /var/run/docker.sock
-      # 改完要重啟 runner；若連不到 PostgreSQL 的 mapped port，再設 TESTCONTAINERS_HOST_OVERRIDE
+      # 整合測試用 Testcontainers，GitHub runner 內建 Docker，不需額外設定
       - name: Test
         run: dotnet test MeetingRoomSchedule.slnx --no-build --nologo
+
+  # 只在 push 到 main 時 build image；叢集（Oracle A1）兩台都是 arm64，
+  # 所以只 build linux/arm64，用原生 arm runner，不需要 QEMU
+  image:
+    if: github.event_name == 'push'
+    needs: build-and-test
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # tag 用 commit SHA，gitops 才能固定到不可變的版本
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: src/MeetingRoomSchedule.Api/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/meetingroomschedule:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # 把新 image tag 寫回 gitops repo，Argo CD 偵測到就會部署。
+  # 需要 secret GITOPS_TOKEN：對 changken/k3s-gitops 有 contents 寫入權限的 fine-grained PAT
+  deploy:
+    needs: image
+    runs-on: ubuntu-latest
+    # 連續 push 時排隊，避免兩個 job 同時推 gitops 而衝突
+    concurrency: gitops-meetingroomschedule
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/k3s-gitops
+          token: ${{ secrets.GITOPS_TOKEN }}
+
+      - name: 更新 image tag
+        run: |
+          file=apps/meetingroomschedule/Deployment.yaml
+          sed -i -E "s|(image: ghcr.io/${{ github.repository_owner }}/meetingroomschedule:)[^ ]+|\1${{ github.sha }}|" "$file"
+          git diff --exit-code "$file" && { echo "tag 沒有變化"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(meetingroomschedule): image 更新為 ${GITHUB_SHA::7}"
+          git push

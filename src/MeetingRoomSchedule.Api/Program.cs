@@ -27,9 +27,10 @@ builder.Services.AddRateLimitingInternal(builder.Configuration);
 
 // 部署在 cloudflared 後面：連線 IP 永遠是 tunnel 的內網位址，要從 X-Forwarded-For 還原訪客 IP，rate limit 才不會全部共用一個額度。
 // 容器沒有對外開放埠、只有 cloudflared 連得到，所以信任任何來源的轉發標頭；ForwardLimit=1 只取最近一層代理寫入的值。
+// 也要還原 X-Forwarded-Proto：訪客走 HTTPS、tunnel 到容器是 HTTP，不還原的話 OpenAPI 的 server 網址會是 http，Scalar 的請求會被瀏覽器當成 mixed content 擋掉。
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
     options.ForwardLimit = 1;
     options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();

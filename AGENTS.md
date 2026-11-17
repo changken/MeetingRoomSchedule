@@ -77,7 +77,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 ## 現況
 
-程式碼還是模板骨架：Todos、Users、Products 範例，以及模板內建的 JWT／refresh。下一步是 walking skeleton。下面的慣例都是**目標狀態**；碰到跟模板範例不一致的地方，以這一節和 ADR 為準。
+模板範例和內建的 JWT／refresh 已清除；Walking skeleton、Room Catalog、Booking 的建立、查詢、取消、改期、報到與未報到釋放都已合併進 main。尚未實作：停用 Room（範例 9.1–9.3，issue #8、#39、#40）。碰到跟模板留下的寫法不一致的地方，以這一節和 ADR 為準。
 
 ## 先讀這些
 
@@ -106,9 +106,9 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 ## 偏離模板的地方
 
 - 資料表放在 `meeting` schema（`Schemas.Default`），Supabase 的 Data API 要關閉
-- 身分驗證用 Supabase Auth，模板的 Register、Login、Refresh、`TokenProvider`、`PasswordHasher` 都會移除（ADR 0004）
+- 身分驗證用 Supabase Auth，模板的 Register、Login、Refresh、`TokenProvider`、`PasswordHasher` 已移除（ADR 0004）
 - EF 表達不了的約束，寫在 migration 的 `migrationBuilder.Sql()`，並用中文註解標出對應的不變條件（ADR 0002）
-- `ErrorType` 要補上 Forbidden（403）和 Unprocessable（422）：403 是不是員工、不是本人或不是管理員；422 是違反依賴現有資料的規則，例如超過容量、Room 已停用
+- `ErrorType` 已補上 Forbidden（403）和 Unprocessable（422）：403 是不是員工、不是本人或不是管理員；422 是違反依賴現有資料的規則，例如超過容量、Room 已停用
 
 ## 測試
 

@@ -31,7 +31,6 @@ flowchart LR
     I -->|Admin 權限| R
     R -->|是否停用、容量、設備| B
     B -->|有未來的 Active Booking 時禁止停用| R
-    CRON[Forgejo Actions cron] -->|帶密鑰呼叫| D
     D -->|還原 seed| R
     D -->|還原 seed| B
 ```
@@ -43,5 +42,7 @@ flowchart LR
 - 問之前，先在同一個交易裡釋放該 Room 已逾時的 Booking（見 ADR 0003 補充），否則已過截止、只是排程還沒跑的 Booking 會誤擋停用
 
 ## MVP 實作方式
+
+`web/` 的 Vue 前端不是一個 context：它只呼叫 API，不含規則邏輯，整個由 AI 產生。
 
 單一 Web API、單一資料庫的 modular monolith。Context 用 `Features/<Area>/` 分開；模板的 `ArchitectureTests` 可以用來守住依賴方向。

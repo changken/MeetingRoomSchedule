@@ -73,7 +73,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 # 會議室預約系統（MeetingRoomSchedule）
 
-讓內部員工預約單一據點的會議室，系統負責防止時段重疊，並在沒人報到時把會議室釋放出來。作品集專案，MVP 會部署成公開 demo；只做 API，用 Scalar 操作。
+讓內部員工預約單一據點的會議室，系統負責防止時段重疊，並在沒人報到時把會議室釋放出來。作品集專案，MVP 會部署成公開 demo：API 加上 `web/` 的 Vue 前端。前端涵蓋一般 Employee 的流程，以及 Admin 的 Room 和 Equipment 維護；demo 的 Admin 帳號是公開的（ADR 0004 補充）。
 
 ## 現況
 
@@ -90,7 +90,9 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 ## 分工
 
 - **人主導**：Booking 的寫入路徑，也就是建立、取消、改期、報到、未報到釋放（`Features/Bookings/`）。AI 在這裡只寫測試骨架、列邊界案例、找反例、做 review；只有任務明確要求時才寫實作
-- **AI 產生**：Booking 的查詢（找空房、Room Schedule、我的預約）、Room Catalog CRUD、Identity 整合、Demo Operations、seed、文件草稿
+- **AI 產生**：Booking 的查詢（找空房、Room Schedule、我的預約）、Room Catalog CRUD、Identity 整合、Demo Operations、seed、文件草稿、整個 `web/`（包含呼叫 Booking 寫入端點的畫面）
+- 前端不含規則邏輯：規則參數和報到時窗由後端提供。規則相關的呈現方式（例如 409 要顯示什麼）由人決定，並由人實際操作驗證
+- 前端畫面一律用繁體中文和 GLOSSARY 的中文詞，時間一律用 Asia/Taipei 顯示和輸入
 - 規則語意不確定時，停下來問，不要猜
 
 ## Core 不變條件
@@ -122,7 +124,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 ### Issue tracker
 
-Issue 和 spec 放在自架 Forgejo（git.home.changken.net）的 Issues，用 `fj` CLI 操作。見 `docs/agents/issue-tracker.md`。
+Issue 和 spec 放在 GitHub（changken/MeetingRoomSchedule）的 Issues，用 `gh` CLI 操作。見 `docs/agents/issue-tracker.md`。
 
 ### Triage labels
 

@@ -42,3 +42,16 @@ MVP 要部署成公開 demo，需要登入。模板內建了自己簽的 JWT、r
 ## 補充（2026-11）：Demo 登入代理的錯誤對應
 
 `POST /auth/login` 只有帳密被 Supabase 拒絕時回 401；Supabase 連不上或回 5xx 時回 503。兩種情況都不轉傳 Supabase 的訊息。這樣訪客能分辨「密碼錯」和「服務暫時不可用」，也不會把 Supabase 的內部錯誤洩漏出去。
+
+## 補充（2026-11）：前端登入與公開的 demo 帳號
+
+加上 `web/` 前端之後，補上三件事：
+
+- **登入**：前端的帳密登入和 Google 登入都用 supabase-js，token 由它自動 refresh，anon key 會出現在前端。`POST /auth/login` 保留給 Scalar
+- **帳號開通**：維持關閉公開註冊。沒見過的 Google 帳號會被 Supabase 導回並帶 `error_code=signup_disabled`，拿不到 token；前端看到這個錯誤，或是 `GET /me` 回 403，都顯示拒絕頁，請訪客改用 demo 帳號。不提供申請成為 Employee 的流程
+- **demo 帳號**：登入頁放一鍵登入的 demo 帳號，密碼公開，其中包含 Admin。這是刻意的選擇，讓訪客能操作 Admin 的功能
+
+**代價**
+
+- 任何訪客都有 Admin 權限，可以停用 Room、調整容量、刪除 Equipment、取消別人的 Booking。系統裡沒有真實資料，權限也出不了這個應用程式，但 demo 資料可能被弄亂，由人手動清理，不做自動重置
+- anon key 公開之後，`meeting` schema 和關閉 Data API 這兩道防護不能少

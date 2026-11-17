@@ -12,6 +12,7 @@
 - **留言**：`fj issue comment <n> --body-file <檔案>`
 - **關閉**：`fj issue close <n> --with-msg "<說明>"`
 - **父子關係**：Forgejo 沒有 sub-issue。在子 issue 內文第一行寫 `Part of #<父 issue>`，並在父 issue 內文用 task list 列出子 issue
+- **改 PR 的 base**：`fj pr edit` 沒有這個選項，只能在 Forgejo 網頁改。疊式 PR 逐層合併時，先在下一層分支做 `git merge -s ours origin/main` 再 push，才不會因 squash 而衝突
 - **依賴**：`fj issue depend add <n> <被依賴的 issue...>`（n 要等那些 issue 完成才能開始）；用 `fj issue depend list <n>` 查詢
 
 `fj` 沒有 JSON 輸出，需要結構化資料時直接讀 `fj issue view` 的文字。

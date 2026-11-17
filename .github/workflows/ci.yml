@@ -5,6 +5,12 @@ on:
     branches: [main]
   pull_request:
 
+# 同一個 ref 的 run 依序執行：main 上連續 push 時不會讓舊 SHA 比新 SHA 晚寫回 gitops。
+# PR 則直接取消舊的 run，省 runner 時間
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
@@ -58,8 +64,6 @@ jobs:
   deploy:
     needs: image
     runs-on: ubuntu-latest
-    # 連續 push 時排隊，避免兩個 job 同時推 gitops 而衝突
-    concurrency: gitops-meetingroomschedule
     steps:
       - uses: actions/checkout@v4
         with:
@@ -69,9 +73,17 @@ jobs:
       - name: 更新 image tag
         run: |
           file=apps/meetingroomschedule/Deployment.yaml
-          sed -i -E "s|(image: ghcr.io/${{ github.repository_owner }}/meetingroomschedule:)[^ ]+|\1${{ github.sha }}|" "$file"
-          git diff --exit-code "$file" && { echo "tag 沒有變化"; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "chore(meetingroomschedule): image 更新為 ${GITHUB_SHA::7}"
-          git push
+          # gitops repo 還有人工 commit 與其他 app 的 CI 在寫入，push 可能被拒；
+          # 每次重試都重抓最新 main 再套一次 tag，不靠 rebase 解衝突
+          for i in 1 2 3 4 5; do
+            git fetch origin main && git reset --hard origin/main
+            sed -i -E "s|(image: ghcr.io/${{ github.repository_owner }}/meetingroomschedule:)[^ ]+|\1${{ github.sha }}|" "$file"
+            grep -q "meetingroomschedule:${{ github.sha }}" "$file" || { echo "sed 沒有對到 image 行，請檢查 $file 的格式"; exit 1; }
+            git diff --quiet "$file" && { echo "tag 沒有變化"; exit 0; }
+            git commit -am "chore(meetingroomschedule): image 更新為 ${GITHUB_SHA::7}"
+            git push origin HEAD:main && exit 0
+            sleep $((i * 3))
+          done
+          echo "push 重試 5 次仍失敗"; exit 1

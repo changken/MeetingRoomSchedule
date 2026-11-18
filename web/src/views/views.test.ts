@@ -7,7 +7,7 @@ import { useSessionStore } from '../stores/session'
 import LoginView from './LoginView.vue'
 import DeniedView from './DeniedView.vue'
 import HomeView from './HomeView.vue'
-import { demoAccounts, demoPassword } from '../demo/accounts'
+import { demoAccounts } from '../demo/accounts'
 
 vi.mock('../lib/supabase', () => ({ supabase: { auth: {} } }))
 vi.mock('../api/client', () => ({ api: { GET: vi.fn() } }))
@@ -27,12 +27,13 @@ async function mountView(component: object, status: 'anonymous' | 'employee' | '
 describe('登入頁', () => {
   beforeEach(() => vi.restoreAllMocks())
 
-  it('每個 demo 帳號都有一鍵登入按鈕，密碼直接顯示在頁面上', async () => {
+  it('每個 demo 帳號都有一鍵登入按鈕，各自的密碼直接顯示在頁面上', async () => {
     const { wrapper } = await mountView(LoginView, 'anonymous')
     for (const account of demoAccounts) {
+      expect(account.password).not.toBe('')
       expect(wrapper.text()).toContain(account.label)
+      expect(wrapper.text()).toContain(account.password)
     }
-    expect(wrapper.text()).toContain(demoPassword)
     expect(wrapper.text()).toContain('示範用')
   })
 
@@ -43,7 +44,7 @@ describe('登入頁', () => {
     })
     await wrapper.find('[data-testid="demo-login"]').trigger('click')
     await flushPromises()
-    expect(store.signIn).toHaveBeenCalledWith(demoAccounts[0].email, demoPassword)
+    expect(store.signIn).toHaveBeenCalledWith(demoAccounts[0].email, demoAccounts[0].password)
     expect(router.currentRoute.value.name).toBe('home')
   })
 

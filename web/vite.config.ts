@@ -7,6 +7,6 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     // 測試用的固定值，不依賴本機 .env
-    env: { VITE_DEMO_PASSWORD: 'demo-password-for-test' },
+    env: { VITE_DEMO_PASSWORD_ALICE: 'alice-pw-for-test', VITE_DEMO_PASSWORD_DAVE: 'dave-pw-for-test' },
   },
 })

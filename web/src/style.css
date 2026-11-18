@@ -37,9 +37,18 @@ button {
   border-radius: 0.5rem;
 }
 
-.demo-buttons {
-  display: flex;
+.demo-accounts {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  display: grid;
   gap: 0.5rem;
+}
+
+.demo-accounts li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
 }
 
 .error {

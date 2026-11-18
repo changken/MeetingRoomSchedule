@@ -1,7 +1,14 @@
-// 公開 demo 帳號：密碼刻意公開並顯示在頁面上（ADR 0004 2026-11 補充）。不放專案擁有者自己的帳號
-export const demoPassword: string = import.meta.env.VITE_DEMO_PASSWORD ?? ''
-
+// 公開 demo 帳號：密碼刻意公開並顯示在頁面上（ADR 0004 2026-11 補充）；不放專案擁有者自己的帳號。
+// 密碼不寫進程式碼，建置時由環境變數帶入（每個帳號一組）
 export const demoAccounts = [
-  { label: '員工（Alice）', email: 'alice@changken.net' },
-  { label: '管理員（Dave）', email: 'dave@changken.net' },
+  {
+    label: '員工（Alice）',
+    email: 'alice@changken.net',
+    password: import.meta.env.VITE_DEMO_PASSWORD_ALICE ?? '',
+  },
+  {
+    label: '管理員（Dave）',
+    email: 'dave@changken.net',
+    password: import.meta.env.VITE_DEMO_PASSWORD_DAVE ?? '',
+  },
 ] as const

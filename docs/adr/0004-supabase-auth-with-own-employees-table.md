@@ -45,10 +45,12 @@ MVP 要部署成公開 demo，需要登入。模板內建了自己簽的 JWT、r
 
 ## 補充（2026-11）：前端登入與公開的 demo 帳號
 
+這個專案是求職作品，訪客要能實際操作。領域規則照內部工具設計，demo 的開放程度照作品集的需要決定，兩者分開判斷。
+
 加上 `web/` 前端之後，補上三件事：
 
-- **登入**：前端的帳密登入和 Google 登入都用 supabase-js，token 由它自動 refresh，anon key 會出現在前端。`POST /auth/login` 保留給 Scalar
-- **帳號開通**：維持關閉公開註冊。沒見過的 Google 帳號會被 Supabase 導回並帶 `error_code=signup_disabled`，拿不到 token；前端看到這個錯誤，或是 `GET /me` 回 403，都顯示拒絕頁，請訪客改用 demo 帳號。不提供申請成為 Employee 的流程
+- **登入**：前端只提供帳密登入，用 supabase-js，token 由它自動 refresh，anon key 會出現在前端。`POST /auth/login` 保留給 Scalar。不做 Google 登入：關閉註冊時，訪客用 Google 登入一定會被 Supabase 以 `signup_disabled` 擋下，只有專案擁有者自己用得到
+- **帳號開通**：維持關閉公開註冊。`GET /me` 回 403 時，前端顯示拒絕頁，請訪客改用 demo 帳號。不提供申請成為 Employee 的流程
 - **demo 帳號**：登入頁放一鍵登入的 demo 帳號，密碼公開，其中包含 Admin。這是刻意的選擇，讓訪客能操作 Admin 的功能
 
 **代價**

@@ -7,6 +7,16 @@ export const demoAccounts = [
     password: import.meta.env.VITE_DEMO_PASSWORD_ALICE ?? '',
   },
   {
+    label: '員工（Bob）',
+    email: 'bob@changken.net',
+    password: import.meta.env.VITE_DEMO_PASSWORD_BOB ?? '',
+  },
+  {
+    label: '員工（Carol）',
+    email: 'carol@changken.net',
+    password: import.meta.env.VITE_DEMO_PASSWORD_CAROL ?? '',
+  },
+  {
     label: '管理員（Dave）',
     email: 'dave@changken.net',
     password: import.meta.env.VITE_DEMO_PASSWORD_DAVE ?? '',

@@ -29,7 +29,7 @@ export const useSessionStore = defineStore('session', () => {
         status.value = 'anonymous'
       } else {
         status.value = 'error'
-        error.value = '無法取得使用者資訊，請稍後再試'
+        error.value = '無法取得帳號資訊，請稍後再試'
       }
     } catch {
       status.value = 'error'

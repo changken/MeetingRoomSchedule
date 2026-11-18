@@ -66,10 +66,21 @@ describe('登入頁', () => {
 })
 
 describe('拒絕頁', () => {
-  it('說明你不是 Employee，並提供 demo 帳號按鈕', async () => {
+  it('說明你不是員工，並提供 demo 帳號按鈕', async () => {
     const { wrapper } = await mountView(DeniedView, 'denied')
-    expect(wrapper.text()).toContain('你不是 Employee')
+    expect(wrapper.text()).toContain('你不是員工')
     expect(wrapper.findAll('[data-testid="demo-login"]').length).toBe(demoAccounts.length)
+  })
+
+  it('可以登出，登出後回到登入頁', async () => {
+    const { wrapper, store, router } = await mountView(DeniedView, 'denied')
+    vi.spyOn(store, 'signOut').mockImplementation(async () => {
+      store.status = 'anonymous'
+    })
+    await wrapper.find('[data-testid="sign-out"]').trigger('click')
+    await flushPromises()
+    expect(store.signOut).toHaveBeenCalled()
+    expect(router.currentRoute.value.name).toBe('login')
   })
 })
 

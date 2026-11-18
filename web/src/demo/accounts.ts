@@ -21,4 +21,9 @@ export const demoAccounts = [
     email: 'dave@changken.net',
     password: import.meta.env.VITE_DEMO_PASSWORD_DAVE ?? '',
   },
+    {
+        label: '無身分（cristiano）',
+        email: 'cristiano@changken.net',
+        password: import.meta.env.VITE_DEMO_PASSWORD_CRISTIANO ?? '',
+    }
 ] as const

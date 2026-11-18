@@ -12,6 +12,7 @@ export default defineConfig({
       VITE_DEMO_PASSWORD_BOB: 'bob-pw-for-test',
       VITE_DEMO_PASSWORD_CAROL: 'carol-pw-for-test',
       VITE_DEMO_PASSWORD_DAVE: 'dave-pw-for-test',
+      VITE_DEMO_PASSWORD_CRISTIANO: 'cristiano-pw-for-test',
     },
   },
 })

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
@@ -65,6 +65,12 @@ async function fillPeriod(wrapper: Awaited<ReturnType<typeof mountPage>>, date: 
 describe('找會議室', () => {
   beforeEach(() => {
     get.mockReset()
+    // 固定「現在」在測試用的日期之前，避免日期過去後測試失效
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-19T00:00:00Z') })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('一進來就列出全部會議室的名稱、容量和設備，停用的有標示', async () => {

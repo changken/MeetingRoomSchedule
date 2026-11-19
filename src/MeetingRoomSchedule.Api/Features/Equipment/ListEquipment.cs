@@ -38,6 +38,8 @@ public static class ListEquipment
                 return result.Match(Results.Ok, CustomResults.Problem);
             })
             .WithTags("Equipment")
+            // 宣告回應結構，前端的 API 型別才拿得到欄位
+            .Produces<List<Response>>(StatusCodes.Status200OK)
             .RequireAuthorization();
         }
     }

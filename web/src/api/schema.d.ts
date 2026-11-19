@@ -60,7 +60,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["GetRoomsResponse"][];
+                    };
                 };
             };
         };
@@ -212,7 +214,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["SearchAvailableRoomsResponse"][];
+                    };
                 };
             };
         };
@@ -319,7 +323,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ListEquipmentResponse"][];
+                    };
                 };
             };
         };
@@ -523,6 +529,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/booking-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GetBookingRulesResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/bookings/mine": {
         parameters: {
             query?: never;
@@ -584,7 +625,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["GetRoomScheduleScheduleItem"][];
+                    };
                 };
             };
         };
@@ -699,12 +742,64 @@ export interface components {
             /** Format: int32 */
             capacity: number | string;
         };
+        GetBookingRulesResponse: {
+            /** Format: int32 */
+            slotMinutes: number | string;
+            /** Format: int32 */
+            minDurationMinutes: number | string;
+            /** Format: int32 */
+            maxDurationMinutes: number | string;
+            /** Format: int32 */
+            bookingHorizonDays: number | string;
+            openingTime: string;
+            closingTime: string;
+            timeZone: string;
+            openDays: (number | string)[];
+            /** Format: int32 */
+            checkInOpensBeforeMinutes: number | string;
+            /** Format: int32 */
+            checkInDeadlineMinutes: number | string;
+        };
         GetMeResponse: {
             /** Format: uuid */
             id: string;
             email: string;
             displayName: string;
             role: string;
+        };
+        GetRoomScheduleScheduleItem: {
+            /** Format: uuid */
+            id: string;
+            period: components["schemas"]["GetRoomScheduleSchedulePeriod"];
+            subject: string;
+            organizer: components["schemas"]["GetRoomScheduleScheduleOrganizer"];
+            status: string;
+        };
+        GetRoomScheduleScheduleOrganizer: {
+            /** Format: uuid */
+            id: string;
+            displayName: string;
+        };
+        GetRoomScheduleSchedulePeriod: {
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+        };
+        GetRoomsResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int32 */
+            capacity: number | string;
+            isActive: boolean;
+            equipment: components["schemas"]["RoomEquipmentItem"][];
+        };
+        ListEquipmentResponse: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
         };
         LoginRequest: {
             email: string;
@@ -719,6 +814,18 @@ export interface components {
             end: string;
             /** Format: int32 */
             expectedAttendees: null | number | string;
+        };
+        RoomEquipmentItem: {
+            code: string;
+            name: string;
+        };
+        SearchAvailableRoomsResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int32 */
+            capacity: number | string;
+            equipments: components["schemas"]["RoomEquipmentItem"][];
         };
         SetRoomEquipmentRequest: {
             codes: string[];

@@ -1,0 +1,170 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { api } from '../api/client'
+import { unwrap } from '../api/unwrap'
+import AppLayout from '../components/AppLayout.vue'
+import AsyncState from '../components/AsyncState.vue'
+import PeriodPicker, { type PeriodValue } from '../components/PeriodPicker.vue'
+import { useAsync } from '../composables/useAsync'
+import { isOpenDay } from '../lib/slots'
+import { taipeiToUtcIso, utcToTaipeiDate } from '../lib/taipei'
+import { useRulesStore } from '../stores/rules'
+
+interface RoomRow {
+  id: string
+  name: string
+  capacity: number | string
+  isActive?: boolean
+  equipment: { code: string; name: string }[]
+}
+
+const rulesStore = useRulesStore()
+
+const period = ref<PeriodValue>({ date: utcToTaipeiDate(new Date()), start: '', end: '' })
+const attendees = ref(1)
+const selectedEquipment = ref<string[]>([])
+
+// 頁面需要的資料：規則、設備清單、全部會議室
+const setup = useAsync(async () => {
+  const [rules, equipment, rooms] = await Promise.all([
+    rulesStore.load(),
+    unwrap(api.GET('/equipment')),
+    unwrap(api.GET('/rooms')),
+  ])
+  return { rules, equipment, rooms: rooms as RoomRow[] }
+})
+
+// 找空房的結果；還沒搜尋過時畫面顯示全部會議室
+const search = useAsync(async () => {
+  const query = {
+    start: taipeiToUtcIso(period.value.date, period.value.start),
+    end: taipeiToUtcIso(period.value.date, period.value.end),
+    attendees: attendees.value,
+    equipment: selectedEquipment.value,
+  }
+  const rooms = await unwrap(api.GET('/rooms/available', { params: { query } }))
+  return rooms.map((r): RoomRow => ({ ...r, equipment: r.equipments }))
+})
+const searched = ref(false)
+
+const rules = computed(() => setup.data.value?.rules ?? null)
+const canSearch = computed(
+  () =>
+    !!rules.value &&
+    !!period.value.date &&
+    !!period.value.start &&
+    !!period.value.end &&
+    isOpenDay(rules.value, period.value.date) &&
+    attendees.value > 0,
+)
+
+async function submit() {
+  searched.value = true
+  await search.run()
+}
+
+const listRooms = computed<RoomRow[]>(() =>
+  searched.value ? (search.data.value ?? []) : (setup.data.value?.rooms ?? []),
+)
+const listState = computed(() =>
+  searched.value
+    ? { loading: search.loading.value, error: search.error.value, retry: search.run }
+    : { loading: false, error: null, retry: setup.run },
+)
+
+onMounted(setup.run)
+</script>
+
+<template>
+  <AppLayout>
+    <h1 class="h3 mb-3">找會議室</h1>
+
+    <AsyncState
+      :loading="setup.loading.value"
+      :error="setup.error.value"
+      :empty="false"
+      empty-text=""
+      @retry="setup.run"
+    >
+      <template v-if="rules && setup.data.value">
+        <form class="card card-body vstack gap-3 mb-4" @submit.prevent="submit">
+          <PeriodPicker v-model="period" :rules="rules" />
+          <div class="row g-2">
+            <div class="col-12 col-md-4">
+              <label class="form-label mb-0">
+                預計人數
+                <input
+                  v-model.number="attendees"
+                  class="form-control"
+                  type="number"
+                  min="1"
+                  required
+                  data-testid="attendees"
+                />
+              </label>
+            </div>
+            <div class="col-12 col-md-8">
+              <div class="form-label mb-0">設備</div>
+              <div class="d-flex flex-wrap gap-3">
+                <div v-for="e in setup.data.value.equipment" :key="e.code" class="form-check">
+                  <input
+                    :id="`eq-${e.code}`"
+                    v-model="selectedEquipment"
+                    class="form-check-input"
+                    type="checkbox"
+                    :value="e.code"
+                  />
+                  <label class="form-check-label" :for="`eq-${e.code}`">{{ e.name }}</label>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <button
+              type="submit"
+              class="btn btn-primary"
+              :disabled="!canSearch || search.loading.value"
+              data-testid="search"
+            >
+              找空房
+            </button>
+          </div>
+        </form>
+
+        <h2 class="h5">{{ searched ? '可預約的會議室' : '全部會議室' }}</h2>
+        <AsyncState
+          :loading="listState.loading"
+          :error="listState.error"
+          :empty="listRooms.length === 0"
+          :empty-text="searched ? '這個時段沒有符合條件的會議室' : '目前沒有會議室'"
+          @retry="listState.retry"
+        >
+          <ul class="list-group" data-testid="room-list">
+            <li
+              v-for="room in listRooms"
+              :key="room.id"
+              class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2"
+            >
+              <div>
+                <strong>{{ room.name }}</strong>
+                <span v-if="room.isActive === false" class="badge text-bg-secondary ms-2">已停用</span>
+                <div class="text-body-secondary small">
+                  容量 {{ room.capacity }} 人
+                  <span v-for="e in room.equipment" :key="e.code" class="badge text-bg-light border ms-1">{{
+                    e.name
+                  }}</span>
+                </div>
+              </div>
+              <RouterLink
+                class="btn btn-outline-secondary btn-sm"
+                :to="{ name: 'room-schedule', params: { id: room.id }, query: { date: period.date } }"
+              >
+                看時程
+              </RouterLink>
+            </li>
+          </ul>
+        </AsyncState>
+      </template>
+    </AsyncState>
+  </AppLayout>
+</template>

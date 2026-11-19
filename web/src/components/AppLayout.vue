@@ -16,7 +16,7 @@ async function signOut() {
 <template>
   <nav class="navbar bg-body-tertiary border-bottom">
     <div class="container d-flex flex-wrap gap-2">
-      <span class="navbar-brand mb-0">會議室預約系統</span>
+      <RouterLink class="navbar-brand mb-0" :to="{ name: 'room-search' }">會議室預約系統</RouterLink>
       <div class="d-flex align-items-center gap-2">
         <span v-if="session.me" class="navbar-text py-0">
           {{ session.me.displayName }}

@@ -35,4 +35,18 @@ public sealed class OpenApiResponseSchemaTests(IntegrationTestWebAppFactory fact
 
         ok.GetProperty("content").TryGetProperty("application/json", out _).ShouldBeTrue();
     }
+
+    [Fact]
+    public async Task POST_bookings的201回應在OpenAPI文件有宣告JSON結構()
+    {
+        // 建立預約成功後前端要顯示回應的預約，沒宣告結構就拿不到型別
+        HttpResponseMessage response = await HttpClient.GetAsync("/openapi/v1.json");
+
+        response.EnsureSuccessStatusCode();
+        JsonElement document = JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync());
+        JsonElement created = document.GetProperty("paths").GetProperty("/bookings").GetProperty("post")
+            .GetProperty("responses").GetProperty("201");
+
+        created.GetProperty("content").TryGetProperty("application/json", out _).ShouldBeTrue();
+    }
 }

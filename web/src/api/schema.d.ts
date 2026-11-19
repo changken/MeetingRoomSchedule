@@ -514,12 +514,14 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Created */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["CreateBookingResponse"];
+                    };
                 };
             };
         };
@@ -732,6 +734,30 @@ export interface components {
             subject: string;
             /** Format: int32 */
             expectedAttendees: number | string;
+        };
+        CreateBookingResponse: {
+            /** Format: uuid */
+            id: string;
+            room: components["schemas"]["CreateBookingResponseRoom"];
+            organizer: components["schemas"]["CreateBookingResponseOrganizer"];
+            subject: string;
+            /** Format: int32 */
+            expectedAttendees: number | string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            status: string;
+        };
+        CreateBookingResponseOrganizer: {
+            /** Format: uuid */
+            id: string;
+            displayName: string;
+        };
+        CreateBookingResponseRoom: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         CreateEquipmentRequest: {
             code: string;

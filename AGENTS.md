@@ -77,7 +77,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 ## 現況
 
-模板範例和內建的 JWT／refresh 已清除；Walking skeleton、Room Catalog、Booking 的建立、查詢、取消、改期、報到與未報到釋放都已合併進 main。尚未實作：停用 Room（範例 9.1–9.3，issue #8、#39、#40）。碰到跟模板留下的寫法不一致的地方，以這一節和 ADR 為準。
+模板範例和內建的 JWT／refresh 已清除；Walking skeleton、Room Catalog、Booking 的建立、查詢、取消、改期、報到與未報到釋放，以及停用和重新啟用 Room，都已合併進 main。前端見 `web/`，進度在 issue #67。碰到跟模板留下的寫法不一致的地方，以這一節和 ADR 為準。
 
 ## 先讀這些
 

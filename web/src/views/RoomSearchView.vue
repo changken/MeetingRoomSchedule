@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { unwrap } from '../api/unwrap'
 import AppLayout from '../components/AppLayout.vue'
 import AsyncState from '../components/AsyncState.vue'
 import PeriodPicker, { type PeriodValue } from '../components/PeriodPicker.vue'
 import { useAsync } from '../composables/useAsync'
+import { parseSearchQuery, toSearchQuery } from '../lib/searchQuery'
 import { isOpenDay } from '../lib/slots'
 import { taipeiToUtcIso, utcToTaipeiDate } from '../lib/taipei'
 import { useRulesStore } from '../stores/rules'
@@ -19,6 +21,8 @@ interface RoomRow {
 }
 
 const rulesStore = useRulesStore()
+const route = useRoute()
+const router = useRouter()
 
 const period = ref<PeriodValue>({ date: utcToTaipeiDate(new Date()), start: '', end: '' })
 const attendees = ref(1)
@@ -60,7 +64,27 @@ const canSearch = computed(
 
 async function submit() {
   searched.value = true
+  // 搜尋條件寫進網址：重新整理、上一頁、分享連結都還在
+  void router.replace({
+    query: toSearchQuery({ ...period.value, attendees: attendees.value, equipment: selectedEquipment.value }),
+  })
   await search.run()
+}
+
+// 進頁面時從網址還原條件；網址上的值不可信，不合法的會被忽略。條件齊全就直接搜尋
+async function init() {
+  await setup.run()
+  if (!setup.data.value) return
+  const state = parseSearchQuery(
+    route.query,
+    setup.data.value.rules,
+    setup.data.value.equipment.map((e) => e.code),
+    utcToTaipeiDate(new Date()),
+  )
+  period.value = { date: state.date, start: state.start, end: state.end }
+  attendees.value = state.attendees
+  selectedEquipment.value = state.equipment
+  if (canSearch.value) await submit()
 }
 
 const listRooms = computed<RoomRow[]>(() =>
@@ -69,7 +93,7 @@ const listRooms = computed<RoomRow[]>(() =>
 const listState = computed(() =>
   searched.value
     ? { loading: search.loading.value, error: search.error.value, retry: search.run }
-    : { loading: false, error: null, retry: setup.run },
+    : { loading: false, error: null, retry: init },
 )
 
 // 從結果進預約表單時，帶入已選的會議室和時段，不用重填
@@ -82,7 +106,7 @@ function bookingQuery(roomId: string) {
   }
 }
 
-onMounted(setup.run)
+onMounted(init)
 </script>
 
 <template>
@@ -94,7 +118,7 @@ onMounted(setup.run)
       :error="setup.error.value"
       :empty="false"
       empty-text=""
-      @retry="setup.run"
+      @retry="init"
     >
       <template v-if="rules && setup.data.value">
         <form class="card card-body vstack gap-3 mb-4" @submit.prevent="submit">

@@ -44,12 +44,12 @@ function respond(overrides: Record<string, unknown> = {}) {
   get.mockImplementation(async (path: string) => responses[path])
 }
 
-async function mountPage() {
+async function mountPage(search = '') {
   const pinia = createPinia()
   setActivePinia(pinia)
   useSessionStore().status = 'employee'
   const router = createAppRouter(createMemoryHistory())
-  await router.push('/')
+  await router.push(`/${search}`)
   await router.isReady()
   const wrapper = mount(RoomSearchView, { global: { plugins: [pinia, router] } })
   await flushPromises()
@@ -141,6 +141,57 @@ describe('找會議室', () => {
     await flushPromises()
     const href = wrapper.find('[data-testid="book"]').attributes('href')
     expect(href).toBe('/bookings/new?roomId=r1&date=2026-11-20&start=09:00&end=10:00&attendees=1')
+  })
+
+  it('網址帶著完整條件時，進頁面就還原條件並直接搜尋', async () => {
+    respond({ '/rooms/available': ok([{ id: 'r1', name: '大會議室', capacity: 12, equipments: [] }]) })
+    const wrapper = await mountPage('?date=2026-11-20&start=09:00&end=10:00&attendees=5&equipment=projector')
+
+    expect(get).toHaveBeenCalledWith('/rooms/available', {
+      params: {
+        query: {
+          start: '2026-11-20T01:00:00.000Z',
+          end: '2026-11-20T02:00:00.000Z',
+          attendees: 5,
+          equipment: ['projector'],
+        },
+      },
+    })
+    expect((wrapper.find('[data-testid="period-start"]').element as HTMLSelectElement).value).toBe('09:00')
+    expect((wrapper.find('[data-testid="attendees"]').element as HTMLInputElement).value).toBe('5')
+    expect(wrapper.find('[data-testid="room-list"]').text()).toContain('大會議室')
+  })
+
+  it('網址上壞掉的值會被忽略，用預設值，不會送出搜尋', async () => {
+    respond()
+    const wrapper = await mountPage('?date=%3Cscript%3E&start=09:07&end=zzz&attendees=-5&equipment=hacker')
+
+    expect(get).not.toHaveBeenCalledWith('/rooms/available', expect.anything())
+    expect((wrapper.find('[data-testid="period-start"]').element as HTMLSelectElement).value).toBe('')
+    expect((wrapper.find('[data-testid="attendees"]').element as HTMLInputElement).value).toBe('1')
+    expect(wrapper.find('[data-testid="room-list"]').text()).toContain('大會議室')
+  })
+
+  it('搜尋後條件會寫進網址', async () => {
+    respond({ '/rooms/available': ok([]) })
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    useSessionStore().status = 'employee'
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/')
+    await router.isReady()
+    const wrapper = mount(RoomSearchView, { global: { plugins: [pinia, router] } })
+    await flushPromises()
+    await fillPeriod(wrapper, '2026-11-20')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query).toMatchObject({
+      date: '2026-11-20',
+      start: '09:00',
+      end: '10:00',
+      attendees: '1',
+    })
   })
 
   it('這個時段沒有可用的會議室時，顯示沒有結果的畫面', async () => {

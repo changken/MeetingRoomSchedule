@@ -79,6 +79,13 @@ describe('建立預約', () => {
     expect((wrapper.find('[data-testid="period-date"]').element as HTMLInputElement).value).toBe('2026-11-20')
   })
 
+  it('網址帶來壞掉的值或不存在的會議室時，忽略它們，不帶入表單', async () => {
+    const wrapper = await mountPage('?roomId=hacker&date=abc&start=09:07&end=10:00&attendees=-2')
+    expect((wrapper.find('[data-testid="room"]').element as HTMLSelectElement).value).toBe('')
+    expect((wrapper.find('[data-testid="period-start"]').element as HTMLSelectElement).value).toBe('')
+    expect((wrapper.find('[data-testid="attendees"]').element as HTMLInputElement).value).toBe('1')
+  })
+
   it('建立成功後顯示狀態是已預約的預約', async () => {
     post.mockResolvedValue({ data: createdBooking, response: { status: 201 } })
     const wrapper = await mountPage()

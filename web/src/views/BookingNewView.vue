@@ -10,6 +10,7 @@ import PeriodPicker, { type PeriodValue } from '../components/PeriodPicker.vue'
 import { useAsync } from '../composables/useAsync'
 import { conflictingBookingOf, type ConflictingBooking } from '../lib/conflict'
 import { createKeyMap } from '../lib/idempotency'
+import { parseSearchQuery } from '../lib/searchQuery'
 import { isOpenDay } from '../lib/slots'
 import { taipeiToUtcIso, utcToTaipeiDate, utcToTaipeiTime } from '../lib/taipei'
 import { useRulesStore } from '../stores/rules'
@@ -17,16 +18,10 @@ import { useRulesStore } from '../stores/rules'
 const route = useRoute()
 const rulesStore = useRulesStore()
 
-const query = (name: string) => (typeof route.query[name] === 'string' ? (route.query[name] as string) : '')
-
-const roomId = ref(query('roomId'))
-const period = ref<PeriodValue>({
-  date: query('date') || utcToTaipeiDate(new Date()),
-  start: query('start'),
-  end: query('end'),
-})
+const roomId = ref('')
+const period = ref<PeriodValue>({ date: utcToTaipeiDate(new Date()), start: '', end: '' })
 const subject = ref('')
-const attendees = ref(Number(query('attendees')) || 1)
+const attendees = ref(1)
 
 const statusLabel: Record<string, string> = { confirmed: '已預約', checked_in: '已報到' }
 
@@ -85,7 +80,18 @@ function bookAgain() {
   keys.clear()
 }
 
-onMounted(setup.run)
+// 從網址帶入會議室和時段；網址的值不可信，不合法的會被忽略，會議室也必須是啟用中的
+async function init() {
+  await setup.run()
+  if (!setup.data.value) return
+  const state = parseSearchQuery(route.query, setup.data.value.rules, [], utcToTaipeiDate(new Date()))
+  period.value = { date: state.date, start: state.start, end: state.end }
+  attendees.value = state.attendees
+  const wanted = route.query.roomId
+  roomId.value = setup.data.value.rooms.some((r) => r.id === wanted) ? String(wanted) : ''
+}
+
+onMounted(init)
 </script>
 
 <template>
@@ -107,7 +113,7 @@ onMounted(setup.run)
       :error="setup.error.value"
       :empty="false"
       empty-text=""
-      @retry="setup.run"
+      @retry="init"
     >
       <form v-if="setup.data.value" class="card card-body vstack gap-3" @submit.prevent="submit">
         <label class="form-label mb-0">

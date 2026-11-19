@@ -9,6 +9,11 @@ export class ApiError extends Error {
   }
 }
 
+interface ProblemBody {
+  detail?: string
+  errors?: { description?: string }[]
+}
+
 interface FetchResult<T> {
   data?: T
   error?: unknown
@@ -24,6 +29,9 @@ export async function unwrap<T>(request: Promise<FetchResult<T>>): Promise<T> {
     throw new ApiError('無法連線到伺服器，請檢查網路後重試', true)
   }
   if (result.data !== undefined) return result.data
-  const detail = (result.error as { detail?: string } | undefined)?.detail
-  throw new ApiError(detail ?? `操作失敗（${result.response.status}）`)
+  const problem = result.error as ProblemBody | undefined
+  // 驗證失敗（400）的 detail 只有籠統的一句話，真正的原因在 errors 裡，要一起顯示
+  const reasons = problem?.errors?.map((e) => e.description).filter(Boolean) ?? []
+  const message = reasons.length > 0 ? reasons.join('；') : problem?.detail
+  throw new ApiError(message ?? `操作失敗（${result.response.status}）`)
 }

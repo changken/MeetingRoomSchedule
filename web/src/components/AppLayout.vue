@@ -1,0 +1,34 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { useSessionStore } from '../stores/session'
+
+const session = useSessionStore()
+const router = useRouter()
+const roleLabel = computed(() => (session.me?.role === 'admin' ? '管理員' : '員工'))
+
+async function signOut() {
+  await session.signOut()
+  await router.replace({ name: 'login' })
+}
+</script>
+
+<template>
+  <nav class="navbar bg-body-tertiary border-bottom">
+    <div class="container d-flex flex-wrap gap-2">
+      <span class="navbar-brand mb-0">會議室預約系統</span>
+      <div class="d-flex align-items-center gap-2">
+        <span v-if="session.me" class="navbar-text py-0">
+          {{ session.me.displayName }}
+          <span class="badge text-bg-secondary">{{ roleLabel }}</span>
+        </span>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-testid="sign-out" @click="signOut">
+          登出
+        </button>
+      </div>
+    </div>
+  </nav>
+  <main class="container py-4">
+    <slot />
+  </main>
+</template>

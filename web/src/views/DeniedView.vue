@@ -13,10 +13,10 @@ async function signOut() {
 </script>
 
 <template>
-  <main>
-    <h1>你不是員工</h1>
+  <main class="container py-5" style="max-width: 28rem">
+    <h1 class="h3">你不是員工</h1>
     <p>這個帳號沒有對應的員工，無法使用系統。請改用下面的示範用帳號，或登出。</p>
-    <button type="button" data-testid="sign-out" @click="signOut">登出</button>
+    <button type="button" class="btn btn-outline-secondary" data-testid="sign-out" @click="signOut">登出</button>
     <DemoAccountButtons />
   </main>
 </template>

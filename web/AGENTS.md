@@ -12,6 +12,7 @@
 ## 規則
 
 - 畫面一律用繁體中文；時間一律用 Asia/Taipei 顯示和輸入
+- 樣式用 Bootstrap 5.3（npm 的 `bootstrap`，只引入 CSS），對話框用 Bootstrap 的 Modal；不用 `bootstrap-vue-next` 或 Tailwind，也不自己另寫一套元件樣式。手機寬度不破版即可，不另外設計手機版
 - 前端不含規則邏輯：規則參數和報到時窗由後端提供，前端不自己算、不寫死
 - 規則相關的呈現方式（例如 409 要顯示什麼）由人決定，並由人實際操作驗證；不確定時停下來問
 - API 型別由 OpenAPI 文件產生（`pnpm gen:api`），不手寫；`src/api/schema.d.ts` 要跟著 commit

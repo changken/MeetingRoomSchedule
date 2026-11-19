@@ -86,6 +86,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - `docs/domain/erd.md`：改 schema、寫 migration、寫 entity configuration 之前先讀
 - `docs/domain/context-map.md`：判斷一段程式碼屬於哪個 context、誰主導
 - `docs/adr/`：0001 用 exclusion constraint 防重疊、0002 EF migrations 加 raw SQL、0003 未報到釋放的方式、0004 Supabase Auth、0005 冪等回傳原本那筆、0006 OpenAPI Schema 命名防撞。改變相關做法前先讀對應的 ADR
+- `docs/domain/stories.md`：員工和管理員怎麼完成一件事的四個故事，是導覽，不是規則的權威（規則以 `examples.md` 為準）。新功能要先在 grill 階段寫或更新故事，再定規則範例，最後 `/to-spec`
 - `web/AGENTS.md`：動到 `web/` 之前先讀，前端專屬的規則在那裡
 
 ## 分工

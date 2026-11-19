@@ -72,6 +72,16 @@ const listState = computed(() =>
     : { loading: false, error: null, retry: setup.run },
 )
 
+// 從結果進預約表單時，帶入已選的會議室和時段，不用重填
+function bookingQuery(roomId: string) {
+  return {
+    roomId,
+    date: period.value.date,
+    ...(period.value.start && period.value.end ? { start: period.value.start, end: period.value.end } : {}),
+    attendees: String(attendees.value),
+  }
+}
+
 onMounted(setup.run)
 </script>
 
@@ -155,12 +165,22 @@ onMounted(setup.run)
                   }}</span>
                 </div>
               </div>
-              <RouterLink
-                class="btn btn-outline-secondary btn-sm"
-                :to="{ name: 'room-schedule', params: { id: room.id }, query: { date: period.date } }"
-              >
-                看時程
-              </RouterLink>
+              <div class="d-flex gap-2">
+                <RouterLink
+                  class="btn btn-outline-secondary btn-sm"
+                  :to="{ name: 'room-schedule', params: { id: room.id }, query: { date: period.date } }"
+                >
+                  看時程
+                </RouterLink>
+                <RouterLink
+                  v-if="room.isActive !== false"
+                  class="btn btn-primary btn-sm"
+                  :to="{ name: 'booking-new', query: bookingQuery(room.id) }"
+                  data-testid="book"
+                >
+                  預約
+                </RouterLink>
+              </div>
             </li>
           </ul>
         </AsyncState>

@@ -132,6 +132,17 @@ describe('找會議室', () => {
     expect(names).toEqual(['小會議室', '大會議室'])
   })
 
+  it('從找空房結果按預約，會帶著會議室和已選的時段進預約表單；停用的會議室沒有預約按鈕', async () => {
+    respond({ '/rooms/available': ok([{ id: 'r1', name: '大會議室', capacity: 12, equipments: [] }]) })
+    const wrapper = await mountPage()
+    expect(wrapper.findAll('[data-testid="book"]')).toHaveLength(1) // 停用的舊會議室沒有
+    await fillPeriod(wrapper, '2026-11-20')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    const href = wrapper.find('[data-testid="book"]').attributes('href')
+    expect(href).toBe('/bookings/new?roomId=r1&date=2026-11-20&start=09:00&end=10:00&attendees=1')
+  })
+
   it('這個時段沒有可用的會議室時，顯示沒有結果的畫面', async () => {
     respond({ '/rooms/available': ok([]) })
     const wrapper = await mountPage()

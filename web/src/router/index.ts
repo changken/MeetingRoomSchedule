@@ -1,5 +1,6 @@
 import { createRouter, type RouterHistory } from 'vue-router'
 import { useSessionStore, type SessionStatus } from '../stores/session'
+import BookingNewView from '../views/BookingNewView.vue'
 import DeniedView from '../views/DeniedView.vue'
 import LoginView from '../views/LoginView.vue'
 import RoomScheduleView from '../views/RoomScheduleView.vue'
@@ -27,6 +28,7 @@ export function createAppRouter(history: RouterHistory) {
     routes: [
       { path: '/', name: 'room-search', component: RoomSearchView, meta: { access: 'employee' } },
       { path: '/rooms/:id/schedule', name: 'room-schedule', component: RoomScheduleView, meta: { access: 'employee' } },
+      { path: '/bookings/new', name: 'booking-new', component: BookingNewView, meta: { access: 'employee' } },
       { path: '/login', name: 'login', component: LoginView, meta: { access: 'anonymous' } },
       { path: '/denied', name: 'denied', component: DeniedView, meta: { access: 'denied' } },
     ],

@@ -21,4 +21,9 @@ describe('409 的衝突預約', () => {
     expect(conflictingBookingOf({ detail: '該時段已被預約' })).toBeNull()
     expect(conflictingBookingOf(undefined)).toBeNull()
   })
+
+  it('衝突預約缺少預約人名稱時當作沒有附', () => {
+    const problem = { conflictingBooking: { id: 'b1', subject: '面試', organizer: {}, start: 'a', end: 'b' } }
+    expect(conflictingBookingOf(problem)).toBeNull()
+  })
 })

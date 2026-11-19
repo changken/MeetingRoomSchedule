@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api/client'
+import type { components } from '../api/schema'
 import { ApiError, unwrap } from '../api/unwrap'
 import AppLayout from '../components/AppLayout.vue'
 import AsyncState from '../components/AsyncState.vue'
@@ -39,13 +40,7 @@ const keys = createKeyMap()
 onUnmounted(keys.clear)
 
 const submitting = ref(false)
-const created = ref<{
-  room: { name: string }
-  subject: string
-  start: string
-  end: string
-  status: string
-} | null>(null)
+const created = ref<components['schemas']['CreateBookingResponse'] | null>(null)
 const error = ref<string | null>(null)
 const conflict = ref<ConflictingBooking | null>(null)
 

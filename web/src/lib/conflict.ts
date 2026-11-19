@@ -9,6 +9,6 @@ export interface ConflictingBooking {
 
 export function conflictingBookingOf(problem: unknown): ConflictingBooking | null {
   const value = (problem as { conflictingBooking?: Partial<ConflictingBooking> } | undefined)?.conflictingBooking
-  if (!value || !value.id || !value.start || !value.end || !value.subject || !value.organizer) return null
+  if (!value || !value.id || !value.start || !value.end || !value.subject || !value.organizer?.displayName) return null
   return value as ConflictingBooking
 }

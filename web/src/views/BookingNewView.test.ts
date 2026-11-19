@@ -74,6 +74,9 @@ describe('建立預約', () => {
     expect(options.join()).not.toContain('舊會議室')
     expect((wrapper.find('[data-testid="period-start"]').element as HTMLSelectElement).value).toBe('09:00')
     expect((wrapper.find('[data-testid="room"]').element as HTMLSelectElement).value).toBe('r1')
+    expect((wrapper.find('[data-testid="period-end"]').element as HTMLSelectElement).value).toBe('10:00')
+    expect((wrapper.find('[data-testid="attendees"]').element as HTMLInputElement).value).toBe('4')
+    expect((wrapper.find('[data-testid="period-date"]').element as HTMLInputElement).value).toBe('2026-11-20')
   })
 
   it('建立成功後顯示狀態是已預約的預約', async () => {

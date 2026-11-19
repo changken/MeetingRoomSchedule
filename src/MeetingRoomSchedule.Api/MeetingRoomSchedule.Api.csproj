@@ -7,7 +7,8 @@
     <UserSecretsId>f7fbee30-19b6-4499-a2e0-27ed0aca41b0</UserSecretsId>
     <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
     <DockerfileContext>..\..</DockerfileContext>
-    <DockerComposeProjectPath>..\..\docker-compose.dcproj</DockerComposeProjectPath>
+    <!-- Visual Studio Docker Compose 偵錯用，Rider/VS Code/CLI 不需要 -->
+    <!-- <DockerComposeProjectPath>..\..\docker-compose.dcproj</DockerComposeProjectPath> -->
     <RootNamespace>MeetingRoomSchedule</RootNamespace>
   </PropertyGroup>
 

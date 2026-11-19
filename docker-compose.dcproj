@@ -6,8 +6,8 @@
     <ProjectGuid>34bb3069-d5d0-4046-acad-a2025ed7678f</ProjectGuid>
     <DockerLaunchAction>LaunchBrowser</DockerLaunchAction>
     <DockerServiceUrl>{Scheme}://localhost:{ServicePort}/scalar/v1</DockerServiceUrl>
-    <DockerServiceName>web.api</DockerServiceName>
-    <DockerComposeProjectName>clean-architecture</DockerComposeProjectName>
+    <DockerServiceName>MeetingRoomSchedule-api</DockerServiceName>
+    <DockerComposeProjectName>meetingroomschedule</DockerComposeProjectName>
     <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
   </PropertyGroup>
   <ItemGroup>
@@ -16,9 +16,5 @@
     </None>
     <None Include="docker-compose.yml" />
     <None Include=".dockerignore" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Include=".dockerignore" />
-    <None Include="docker-compose.dev.yaml" />
   </ItemGroup>
 </Project>

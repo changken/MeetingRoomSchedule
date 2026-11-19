@@ -40,6 +40,8 @@ public static class GetMe
                 return result.Match(Results.Ok, CustomResults.Problem);
             })
             .WithTags("Me")
+            // 宣告回應結構，前端的 API 型別才拿得到欄位
+            .Produces<Response>(StatusCodes.Status200OK)
             .RequireAuthorization();
         }
     }

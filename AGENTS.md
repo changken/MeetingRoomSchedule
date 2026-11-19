@@ -77,7 +77,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 ## 現況
 
-模板範例和內建的 JWT／refresh 已清除；Walking skeleton、Room Catalog、Booking 的建立、查詢、取消、改期、報到與未報到釋放都已合併進 main。尚未實作：停用 Room（範例 9.1–9.3，issue #8、#39、#40）。碰到跟模板留下的寫法不一致的地方，以這一節和 ADR 為準。
+模板範例和內建的 JWT／refresh 已清除；Walking skeleton、Room Catalog、Booking 的建立、查詢、取消、改期、報到與未報到釋放，以及停用和重新啟用 Room，都已合併進 main。前端見 `web/`，進度在 issue #67。碰到跟模板留下的寫法不一致的地方，以這一節和 ADR 為準。
 
 ## 先讀這些
 
@@ -86,13 +86,15 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - `docs/domain/erd.md`：改 schema、寫 migration、寫 entity configuration 之前先讀
 - `docs/domain/context-map.md`：判斷一段程式碼屬於哪個 context、誰主導
 - `docs/adr/`：0001 用 exclusion constraint 防重疊、0002 EF migrations 加 raw SQL、0003 未報到釋放的方式、0004 Supabase Auth、0005 冪等回傳原本那筆、0006 OpenAPI Schema 命名防撞。改變相關做法前先讀對應的 ADR
+- `docs/domain/stories.md`：員工和管理員怎麼完成一件事的四個故事，是導覽，不是規則的權威（規則以 `examples.md` 為準）。新功能要先在 grill 階段寫或更新故事，再定規則範例，最後 `/to-spec`
+- `web/AGENTS.md`：動到 `web/` 之前先讀，前端專屬的規則在那裡
 
 ## 分工
 
 - **人主導**：Booking 的寫入路徑，也就是建立、取消、改期、報到、未報到釋放（`Features/Bookings/`）。AI 在這裡只寫測試骨架、列邊界案例、找反例、做 review；只有任務明確要求時才寫實作
 - **AI 產生**：Booking 的查詢（找空房、Room Schedule、我的預約）、Room Catalog CRUD、Identity 整合、Demo Operations、seed、文件草稿、整個 `web/`（包含呼叫 Booking 寫入端點的畫面）
 - 前端不含規則邏輯：規則參數和報到時窗由後端提供。規則相關的呈現方式（例如 409 要顯示什麼）由人決定，並由人實際操作驗證
-- 前端畫面一律用繁體中文和 GLOSSARY 的中文詞，時間一律用 Asia/Taipei 顯示和輸入
+- 前端的畫面語言、時間顯示和其他前端專屬規則見 `web/AGENTS.md`
 - 規則語意不確定時，停下來問，不要猜
 
 ## Core 不變條件

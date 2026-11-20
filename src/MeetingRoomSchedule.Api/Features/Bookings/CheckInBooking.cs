@@ -20,9 +20,6 @@ public static class CheckInBooking
         ICurrentEmployee currentEmployee,
         IDateTimeProvider dateTimeProvider) : ICommandHandler<Command, Response>
     {
-        /// <summary>報到時窗開始：開始前 10 分鐘（含）。</summary>
-        private static readonly TimeSpan WindowOpensBefore = TimeSpan.FromMinutes(10);
-
         public async Task<Result<Response>> Handle(Command command, CancellationToken cancellationToken)
         {
             // 非 Employee 已在預設 policy 被擋成 403，這裡不會是 null
@@ -53,7 +50,7 @@ public static class CheckInBooking
                 SET status = 'checked_in', checked_in_at = {now}
                 WHERE id = {command.BookingId}
                   AND status = 'confirmed'
-                  AND lower(period) - {WindowOpensBefore} <= {now}
+                  AND lower(period) - {BookingRules.CheckInOpensBefore} <= {now}
                   AND {now} < lower(period) + {BookingRules.CheckInDeadline}
                 """, cancellationToken);
             if (updated == 1)
@@ -78,9 +75,9 @@ public static class CheckInBooking
             }
 
             // 仍是 Confirmed：不是還沒到時窗，就是已超過截止點（排程尚未釋放）
-            if (now < start - WindowOpensBefore)
+            if (now < start - BookingRules.CheckInOpensBefore)
             {
-                string from = ToTaipeiClock(start - WindowOpensBefore);
+                string from = ToTaipeiClock(start - BookingRules.CheckInOpensBefore);
                 string to = ToTaipeiClock(start + BookingRules.CheckInDeadline);
                 return Result.Failure<Response>(BookingErrors.CheckInNotOpen(from, to));
             }

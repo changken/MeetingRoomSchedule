@@ -36,6 +36,9 @@ public static class BookingStatusText
 /// <summary>Booking 跨功能共用的規則常數。</summary>
 public static class BookingRules
 {
+    /// <summary>報到時窗開始：開始前 10 分鐘（含）。報到寫入路徑和規則參數端點共用。</summary>
+    public static readonly TimeSpan CheckInOpensBefore = TimeSpan.FromMinutes(10);
+
     /// <summary>報到截止點：開始後 15 分鐘（不含）。報到、取消、釋放共用同一個截止點。</summary>
     public static readonly TimeSpan CheckInDeadline = TimeSpan.FromMinutes(15);
 

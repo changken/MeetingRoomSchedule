@@ -33,6 +33,10 @@ IMAGE="${1:?用法：bootstrap.sh <image:SHA>}"
 SUB_ID=$(az account show --query id -o tsv)
 TENANT_ID=$(az account show --query tenantId -o tsv)
 
+echo "==> 建立 resource group 與 Container Apps environment"
+az group create -n "$RG" -l "$LOCATION" >/dev/null
+az containerapp env create -n "$ENV_NAME" -g "$RG" -l "$LOCATION" >/dev/null
+
 echo "==> 建立 managed identity 與 GitHub OIDC 憑證"
 az identity create -g "$RG" -n "$IDENTITY_NAME" -l "$LOCATION" >/dev/null
 CLIENT_ID=$(az identity show -g "$RG" -n "$IDENTITY_NAME" --query clientId -o tsv)

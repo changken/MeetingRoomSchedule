@@ -57,12 +57,23 @@ jobs:
       - name: Test
         run: pnpm test
 
-  # 只在 push 到 main 時 build image；叢集（Oracle A1）兩台都是 arm64，
-  # 所以只 build linux/arm64，用原生 arm runner，不需要 QEMU
+  # 只在 push 到 main 時 build image。同時支援兩種架構：
+  # amd64 給 Azure Container Apps，arm64 給叢集（Oracle A1，兩台都是 arm64）。
+  # 兩個架構各用原生 runner build（不需要 QEMU），只以 digest 推上去，
+  # 之後由 image-manifest 合併成同一個 SHA tag
   image:
     if: github.event_name == 'push'
     needs: [build-and-test, web]
-    runs-on: ubuntu-24.04-arm
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
       packages: write
@@ -77,21 +88,68 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # tag 用 commit SHA，gitops 才能固定到不可變的版本
-      - uses: docker/build-push-action@v6
+      # 不在這裡打 tag，只用 digest 推；cache 依架構分開，避免互相覆蓋
+      - id: build
+        uses: docker/build-push-action@v6
         with:
           context: .
           file: src/MeetingRoomSchedule.Api/Dockerfile
-          platforms: linux/arm64
-          push: true
-          tags: ghcr.io/${{ github.repository_owner }}/meetingroomschedule:${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          platforms: ${{ matrix.platform }}
+          outputs: type=image,name=ghcr.io/${{ github.repository_owner }}/meetingroomschedule,push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+
+      - name: 記錄 digest
+        run: |
+          mkdir -p "${{ runner.temp }}/digests"
+          digest="${{ steps.build.outputs.digest }}"
+          touch "${{ runner.temp }}/digests/${digest#sha256:}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # 把兩個架構的 digest 合併成一個 multi-arch manifest。
+  # tag 用 commit SHA，gitops 與 ACA 才能固定到不可變的版本
+  image-manifest:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digests-*
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 合併 manifest
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          image=ghcr.io/${{ github.repository_owner }}/meetingroomschedule
+          docker buildx imagetools create -t "$image:${{ github.sha }}" \
+            $(printf "$image@sha256:%s " *)
+
+      - name: 確認兩個架構都在
+        run: |
+          docker buildx imagetools inspect \
+            ghcr.io/${{ github.repository_owner }}/meetingroomschedule:${{ github.sha }}
 
   # 把新 image tag 寫回 gitops repo，Argo CD 偵測到就會部署。
   # 需要 secret GITOPS_TOKEN：對 changken/k3s-gitops 有 contents 寫入權限的 fine-grained PAT
   deploy:
-    needs: image
+    needs: image-manifest
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -116,3 +174,32 @@ jobs:
             sleep $((i * 3))
           done
           echo "push 重試 5 次仍失敗"; exit 1
+
+  # 把新 image 部署到 Azure Container Apps。用 OIDC 登入，不存任何長效密碼。
+  # repo variables（Settings → Secrets and variables → Actions → Variables）：
+  #   AZURE_CLIENT_ID、AZURE_TENANT_ID、AZURE_SUBSCRIPTION_ID，由 deploy/azure/bootstrap.sh 建出
+  # 沒設 AZURE_CLIENT_ID 時整個 job 跳過，所以設定完成前不會讓 main 的 CI 變紅
+  deploy-azure:
+    if: ${{ vars.AZURE_CLIENT_ID != '' }}
+    needs: image-manifest
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      AZURE_RESOURCE_GROUP: azure-container-app-sg
+      AZURE_CONTAINER_APP: ca-meetingroom
+    steps:
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # 只換 image；環境變數與機密由 Container App 本身保存，不在 CI 裡
+      - name: 更新 Container App 的 image
+        run: |
+          az containerapp update \
+            --name "$AZURE_CONTAINER_APP" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --image "ghcr.io/${{ github.repository_owner }}/meetingroomschedule:${{ github.sha }}"

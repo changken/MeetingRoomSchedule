@@ -48,15 +48,20 @@ app.MapEndpoints();
 if (app.Environment.IsDemoEnvironment())
 {
     app.MapOpenApiWithScalar();
+}
 
+// 啟動時是否 migration：明確設定 Database:ApplyMigrationsOnStartup 時以它為準，
+// 沒設才看環境（Development／Testing 會 migrate，Production 不會）
+if (app.Configuration.GetValue<bool?>("Database:ApplyMigrationsOnStartup") ?? app.Environment.IsDemoEnvironment())
+{
     app.ApplyMigrations();
+}
 
-    // 本機開發套用 Demo seed（可重複套用）；整合測試會關閉
-    if (app.Configuration.GetValue<bool>("DemoSeed:ApplyOnStartup"))
-    {
-        using IServiceScope scope = app.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<DemoSeeder>().ApplyAsync();
-    }
+// 本機開發套用 Demo seed（可重複套用）；整合測試會關閉
+if (app.Environment.IsDemoEnvironment() && app.Configuration.GetValue<bool>("DemoSeed:ApplyOnStartup"))
+{
+    using IServiceScope scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<DemoSeeder>().ApplyAsync();
 }
 
 /*app.MapHealthChecks("health", new HealthCheckOptions

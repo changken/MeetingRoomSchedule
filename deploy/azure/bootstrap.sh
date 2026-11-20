@@ -12,6 +12,10 @@
 #   export SUPABASE_ANON_KEY='<anon key>'
 set -euo pipefail
 
+# Git Bash（Windows）會把開頭是 / 的參數當成 Unix 路徑，把 --scope "/subscriptions/..."
+# 改成 "C:/Program Files/Git/subscriptions/..."，Azure 會回 MissingSubscription
+export MSYS_NO_PATHCONV=1
+
 # ---- 依需要調整 ----
 RG="azure-container-app-sg"
 LOCATION="southeastasia"
@@ -35,7 +39,9 @@ TENANT_ID=$(az account show --query tenantId -o tsv)
 
 echo "==> 建立 resource group 與 Container Apps environment"
 az group create -n "$RG" -l "$LOCATION" >/dev/null
-az containerapp env create -n "$ENV_NAME" -g "$RG" -l "$LOCATION" >/dev/null
+# 已存在就跳過，中途失敗後可以重跑（重建會多生一個 Log Analytics workspace）
+az containerapp env show -n "$ENV_NAME" -g "$RG" >/dev/null 2>&1 \
+  || az containerapp env create -n "$ENV_NAME" -g "$RG" -l "$LOCATION" >/dev/null
 
 echo "==> 建立 managed identity 與 GitHub OIDC 憑證"
 az identity create -g "$RG" -n "$IDENTITY_NAME" -l "$LOCATION" >/dev/null
@@ -43,11 +49,12 @@ CLIENT_ID=$(az identity show -g "$RG" -n "$IDENTITY_NAME" --query clientId -o ts
 PRINCIPAL_ID=$(az identity show -g "$RG" -n "$IDENTITY_NAME" --query principalId -o tsv)
 
 # subject 只允許 main 分支的 workflow，PR 與其他分支拿不到部署權限
-az identity federated-credential create -g "$RG" --identity-name "$IDENTITY_NAME" \
-  -n github-main \
-  --issuer "https://token.actions.githubusercontent.com" \
-  --subject "repo:${GITHUB_REPO}:ref:refs/heads/main" \
-  --audiences "api://AzureADTokenExchange" >/dev/null
+az identity federated-credential show -g "$RG" --identity-name "$IDENTITY_NAME" -n github-main >/dev/null 2>&1 \
+  || az identity federated-credential create -g "$RG" --identity-name "$IDENTITY_NAME" \
+    -n github-main \
+    --issuer "https://token.actions.githubusercontent.com" \
+    --subject "repo:${GITHUB_REPO}:ref:refs/heads/main" \
+    --audiences "api://AzureADTokenExchange" >/dev/null
 
 echo "==> 只授權這個 resource group 的 Contributor"
 az role assignment create --assignee-object-id "$PRINCIPAL_ID" \

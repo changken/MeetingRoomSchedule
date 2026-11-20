@@ -3,6 +3,8 @@
   "name": "meeting-room-web",
   // 日期是 Workers 執行環境的相容日期，固定後行為不會隨平台更新而變
   "compatibility_date": "2026-11-01",
+  // 非 production 分支的建置用 `wrangler preview`，設定檔要有 previews 區塊（可以是空的）
+  "previews": {},
   "assets": {
     "directory": "./dist",
     // vue-router 用 history 模式：直接開 /rooms/xxx/schedule 時回 index.html，不要 404

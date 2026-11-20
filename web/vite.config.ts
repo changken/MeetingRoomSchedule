@@ -8,6 +8,10 @@ export default defineConfig({
     environment: 'jsdom',
     // 測試用的固定值，不依賴本機 .env
     env: {
+      // CI 沒有 .env：API 要絕對網址（Node 的 fetch 不收相對路徑），Supabase 只需要非空值
+      VITE_API_BASE_URL: 'http://localhost',
+      VITE_SUPABASE_URL: 'http://localhost',
+      VITE_SUPABASE_ANON_KEY: 'anon-key-for-test',
       VITE_DEMO_PASSWORD_ALICE: 'alice-pw-for-test',
       VITE_DEMO_PASSWORD_BOB: 'bob-pw-for-test',
       VITE_DEMO_PASSWORD_CAROL: 'carol-pw-for-test',

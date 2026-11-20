@@ -23,7 +23,7 @@ describe('路由守衛', () => {
   it('Employee 進登入頁會被導回主畫面', async () => {
     const router = setup('employee')
     await router.push('/login')
-    expect(router.currentRoute.value.name).toBe('home')
+    expect(router.currentRoute.value.name).toBe('room-search')
   })
 
   it('不是 Employee 的 Account 進主畫面會看到拒絕頁', async () => {

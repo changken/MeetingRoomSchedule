@@ -16,6 +16,10 @@ internal sealed class PeriodValidator<T> : AbstractValidator<T>
     internal static readonly TimeSpan OpeningTime = TimeSpan.FromHours(8);
     internal static readonly TimeSpan ClosingTime = TimeSpan.FromHours(20);
 
+    /// <summary>開放的星期（週一到週五），週末不開放。</summary>
+    internal static readonly DayOfWeek[] OpenDays =
+        [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday];
+
     public PeriodValidator(
         IDateTimeProvider dateTimeProvider,
         Func<T, DateTimeOffset> startSelector,
@@ -57,7 +61,7 @@ internal sealed class PeriodValidator<T> : AbstractValidator<T>
                 Fail("只能預約 30 天內");
             }
 
-            if (localStart.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+            if (!OpenDays.Contains(localStart.DayOfWeek))
             {
                 Fail("週末不開放");
             }

@@ -6,7 +6,7 @@ import { createAppRouter } from '../router'
 import { useSessionStore } from '../stores/session'
 import LoginView from './LoginView.vue'
 import DeniedView from './DeniedView.vue'
-import HomeView from './HomeView.vue'
+import AppLayout from '../components/AppLayout.vue'
 import { demoAccounts } from '../demo/accounts'
 
 vi.mock('../lib/supabase', () => ({ supabase: { auth: {} } }))
@@ -45,7 +45,7 @@ describe('登入頁', () => {
     await wrapper.find('[data-testid="demo-login"]').trigger('click')
     await flushPromises()
     expect(store.signIn).toHaveBeenCalledWith(demoAccounts[0].email, demoAccounts[0].password)
-    expect(router.currentRoute.value.name).toBe('home')
+    expect(router.currentRoute.value.name).toBe('room-search')
   })
 
   it('帳密表單送出會呼叫登入', async () => {
@@ -84,9 +84,9 @@ describe('拒絕頁', () => {
   })
 })
 
-describe('主畫面', () => {
+describe('主畫面外框', () => {
   it('顯示顯示名稱和角色', async () => {
-    const { wrapper, store } = await mountView(HomeView, 'employee')
+    const { wrapper, store } = await mountView(AppLayout, 'employee')
     store.me = { id: 'e1', email: 'dave@changken.net', displayName: 'Dave', role: 'admin' }
     await wrapper.vm.$nextTick()
     expect(wrapper.text()).toContain('Dave')
@@ -94,7 +94,7 @@ describe('主畫面', () => {
   })
 
   it('登出後回到登入頁', async () => {
-    const { wrapper, store, router } = await mountView(HomeView, 'employee')
+    const { wrapper, store, router } = await mountView(AppLayout, 'employee')
     store.me = { id: 'e1', email: 'alice@changken.net', displayName: 'Alice', role: 'employee' }
     await wrapper.vm.$nextTick()
     vi.spyOn(store, 'signOut').mockImplementation(async () => {

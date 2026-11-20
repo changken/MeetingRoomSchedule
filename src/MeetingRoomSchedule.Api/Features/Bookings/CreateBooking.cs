@@ -232,6 +232,8 @@ public static class CreateBooking
                     CustomResults.Problem);
             })
             .WithTags("Bookings")
+            // 宣告回應結構，前端的 API 型別才拿得到欄位
+            .Produces<Response>(StatusCodes.Status201Created)
             .RequireAuthorization();
         }
     }

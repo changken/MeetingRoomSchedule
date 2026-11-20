@@ -81,11 +81,13 @@ app.UseExceptionHandler();
 
 app.UseCors();
 
+// 限流要在驗證之前：沒帶 token 的請求會在授權被 401 擋掉，排在後面就不計入額度；
+// 這時還不知道使用者是誰，所以一律以訪客 IP 分組
+app.UseRateLimiter();
+
 app.UseAuthentication();
 
 app.UseAuthorization();
-
-app.UseRateLimiter();
 
 // REMARK: If you want to use Controllers, you'll need this.
 app.MapControllers();

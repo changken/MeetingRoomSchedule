@@ -1,25 +1,36 @@
 import { createRouter, type RouterHistory } from 'vue-router'
 import { useSessionStore, type SessionStatus } from '../stores/session'
+import BookingNewView from '../views/BookingNewView.vue'
 import DeniedView from '../views/DeniedView.vue'
-import HomeView from '../views/HomeView.vue'
 import LoginView from '../views/LoginView.vue'
+import RoomScheduleView from '../views/RoomScheduleView.vue'
+import RoomSearchView from '../views/RoomSearchView.vue'
 
-type RouteName = 'home' | 'denied' | 'login'
+type RouteName = 'room-search' | 'denied' | 'login'
+type Access = 'employee' | 'denied' | 'anonymous'
 
-// 每種登入狀態只能待在一個畫面：Employee 看主畫面，被拒絕的 Account 看拒絕頁，其餘回登入頁
+// 每種登入狀態只能看自己那一類畫面：Employee 看主畫面們，被拒絕的 Account 看拒絕頁，其餘回登入頁
 export function landingFor(status: SessionStatus): RouteName {
-  if (status === 'employee') return 'home'
+  if (status === 'employee') return 'room-search'
   if (status === 'denied') return 'denied'
   return 'login'
+}
+
+function accessFor(status: SessionStatus): Access {
+  if (status === 'employee') return 'employee'
+  if (status === 'denied') return 'denied'
+  return 'anonymous'
 }
 
 export function createAppRouter(history: RouterHistory) {
   const router = createRouter({
     history,
     routes: [
-      { path: '/', name: 'home', component: HomeView },
-      { path: '/login', name: 'login', component: LoginView },
-      { path: '/denied', name: 'denied', component: DeniedView },
+      { path: '/', name: 'room-search', component: RoomSearchView, meta: { access: 'employee' } },
+      { path: '/rooms/:id/schedule', name: 'room-schedule', component: RoomScheduleView, meta: { access: 'employee' } },
+      { path: '/bookings/new', name: 'booking-new', component: BookingNewView, meta: { access: 'employee' } },
+      { path: '/login', name: 'login', component: LoginView, meta: { access: 'anonymous' } },
+      { path: '/denied', name: 'denied', component: DeniedView, meta: { access: 'denied' } },
     ],
   })
 
@@ -28,9 +39,8 @@ export function createAppRouter(history: RouterHistory) {
     if (session.status === 'unknown') {
       await session.init()
     }
-    const landing = landingFor(session.status)
-    if (to.name !== landing) {
-      return { name: landing }
+    if (to.meta.access !== accessFor(session.status)) {
+      return { name: landingFor(session.status) }
     }
   })
 

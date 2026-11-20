@@ -19,9 +19,10 @@ public sealed class ClientIpRateLimitTests : BaseIntegrationTest
         _factory.WithWebHostBuilder(builder =>
             builder.UseSetting("RateLimiting:Global:PermitLimit", PermitLimit.ToString(CultureInfo.InvariantCulture))).CreateClient();
 
-    private static async Task<HttpStatusCode> GetAsStatusAsync(HttpClient client, string forwardedFor)
+    private static async Task<HttpStatusCode> GetAsStatusAsync(
+        HttpClient client, string forwardedFor, string path = "/openapi/v1.json")
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/openapi/v1.json");
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
         request.Headers.Add("X-Forwarded-For", forwardedFor);
         request.Headers.Add("X-Forwarded-Proto", "https");
         using HttpResponseMessage response = await client.SendAsync(request);
@@ -57,5 +58,19 @@ public sealed class ClientIpRateLimitTests : BaseIntegrationTest
         }
 
         (await GetAsStatusAsync(client, "198.51.100.99, 203.0.113.9")).ShouldBe(HttpStatusCode.TooManyRequests);
+    }
+
+    [Fact]
+    public async Task 沒帶token的請求也計入額度()
+    {
+        using HttpClient client = CreateLimitedClient();
+
+        // 受保護的端點：沒帶 token 會被授權擋成 401，限流要排在授權之前才算得到
+        for (int i = 0; i < PermitLimit; i++)
+        {
+            (await GetAsStatusAsync(client, "203.0.113.5", "/booking-rules")).ShouldBe(HttpStatusCode.Unauthorized);
+        }
+
+        (await GetAsStatusAsync(client, "203.0.113.5", "/booking-rules")).ShouldBe(HttpStatusCode.TooManyRequests);
     }
 }

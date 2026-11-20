@@ -28,6 +28,35 @@ jobs:
       - name: Test
         run: dotnet test MeetingRoomSchedule.slnx --no-build --nologo
 
+  # 前端：型別檢查加 build，再跑 Vitest。只在 web/ 有變動時才需要，
+  # 但 PR 的必要檢查不能被 paths 過濾掉，所以每次都跑（很快）
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Test
+        run: pnpm test
+
   # 只在 push 到 main 時 build image；叢集（Oracle A1）兩台都是 arm64，
   # 所以只 build linux/arm64，用原生 arm runner，不需要 QEMU
   image:

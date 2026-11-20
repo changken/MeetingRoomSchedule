@@ -23,6 +23,10 @@ ENV_NAME="cae-meetingroom"
 APP_NAME="ca-meetingroom"
 IDENTITY_NAME="id-github-meetingroom"
 GITHUB_REPO="changken/MeetingRoomSchedule"          # owner/repo
+# GitHub 新 repo 預設啟用不可變 subject，OIDC 的 subject 會帶這兩個數字 ID（公開資訊）。
+# 查法：gh api repos/<owner>/<repo> --jq '"\(.owner.id) \(.id)"'
+GITHUB_OWNER_ID="8408386"
+GITHUB_REPO_ID="1450956746"
 FRONTEND_ORIGIN="https://meeting-room-web.pp24513.workers.dev"
 # --------------------
 
@@ -53,7 +57,7 @@ az identity federated-credential show -g "$RG" --identity-name "$IDENTITY_NAME" 
   || az identity federated-credential create -g "$RG" --identity-name "$IDENTITY_NAME" \
     -n github-main \
     --issuer "https://token.actions.githubusercontent.com" \
-    --subject "repo:${GITHUB_REPO}:ref:refs/heads/main" \
+    --subject "repo:${GITHUB_REPO%%/*}@${GITHUB_OWNER_ID}/${GITHUB_REPO#*/}@${GITHUB_REPO_ID}:ref:refs/heads/main" \
     --audiences "api://AzureADTokenExchange" >/dev/null
 
 echo "==> 只授權這個 resource group 的 Contributor"

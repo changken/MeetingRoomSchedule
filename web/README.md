@@ -42,7 +42,8 @@ API 型別由 OpenAPI 文件產生，不手寫。後端改了端點或回應結�
 3. Settings → Builds：Root directory `web`、Build command `pnpm build`、Deploy command `npx wrangler deploy`、Production branch `main`
 4. Settings → Builds 的 **Build variables**（不是一般的 Variables）：填 `.env.example` 列的 `VITE_*`。這些會被打包進公開檔案，只能放公開值，絕對不放 service role key
 5. 改了 Build variables 要重新建置才會生效
-6. API 的 `Cors:AllowedOrigins` 加上 Worker 的網址（只放 origin，結尾不加 `/`）；API 前面如果有 Cloudflare Access，要放行前端呼叫的路徑
+6. 非 production 分支（例如 PR 的分支）的建置會改跑 `wrangler preview`，所以 `wrangler.jsonc` 要有 `previews` 區塊（可以是空的 `{}`），沒有的話 deploy 會失敗
+7. API 的 `Cors:AllowedOrigins` 加上 Worker 的網址（只放 origin，結尾不加 `/`）；API 前面如果有 Cloudflare Access，要放行前端呼叫的路徑
 
 ## 結構
 

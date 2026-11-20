@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# 一次性設定：讓 GitHub Actions 用 OIDC 部署到 Azure Container Apps。
+# 由人執行（需要已 `az login` 到學生訂閱）。之後會被 Terraform 取代。
+#
+# 用 user-assigned managed identity 而不是 app registration：
+# 學校租戶通常不允許一般使用者建立 app registration，但可以建立 Azure 資源。
+#
+# 機密（資料庫連線字串、Supabase 金鑰）請事先放進環境變數再執行，
+# 不要寫進這個檔案，也不要貼給任何人或 AI：
+#   export DB_CONNECTION_STRING='Host=...;Port=5432;Database=postgres;Username=...;Password=...;SSL Mode=Require'
+#   export SUPABASE_URL='https://<ref>.supabase.co'
+#   export SUPABASE_ANON_KEY='<anon key>'
+set -euo pipefail
+
+# ---- 依需要調整 ----
+RG="azure-container-app-sg"
+LOCATION="southeastasia"
+ENV_NAME="cae-meetingroom"
+APP_NAME="ca-meetingroom"
+IDENTITY_NAME="id-github-meetingroom"
+GITHUB_REPO="changken/MeetingRoomSchedule"          # owner/repo
+FRONTEND_ORIGIN="<填前端的網址，例如 https://xxx.workers.dev>"
+# --------------------
+
+# CI 只推 commit SHA 的 tag（沒有 latest），第一次建立要帶一個已存在的 SHA：
+#   ./bootstrap.sh ghcr.io/changken/meetingroomschedule:<SHA>
+IMAGE="${1:?用法：bootstrap.sh <image:SHA>}"
+
+: "${DB_CONNECTION_STRING:?請先 export DB_CONNECTION_STRING}"
+: "${SUPABASE_URL:?請先 export SUPABASE_URL}"
+: "${SUPABASE_ANON_KEY:?請先 export SUPABASE_ANON_KEY}"
+
+SUB_ID=$(az account show --query id -o tsv)
+TENANT_ID=$(az account show --query tenantId -o tsv)
+
+echo "==> 建立 managed identity 與 GitHub OIDC 憑證"
+az identity create -g "$RG" -n "$IDENTITY_NAME" -l "$LOCATION" >/dev/null
+CLIENT_ID=$(az identity show -g "$RG" -n "$IDENTITY_NAME" --query clientId -o tsv)
+PRINCIPAL_ID=$(az identity show -g "$RG" -n "$IDENTITY_NAME" --query principalId -o tsv)
+
+# subject 只允許 main 分支的 workflow，PR 與其他分支拿不到部署權限
+az identity federated-credential create -g "$RG" --identity-name "$IDENTITY_NAME" \
+  -n github-main \
+  --issuer "https://token.actions.githubusercontent.com" \
+  --subject "repo:${GITHUB_REPO}:ref:refs/heads/main" \
+  --audiences "api://AzureADTokenExchange" >/dev/null
+
+echo "==> 只授權這個 resource group 的 Contributor"
+az role assignment create --assignee-object-id "$PRINCIPAL_ID" \
+  --assignee-principal-type ServicePrincipal \
+  --role Contributor \
+  --scope "/subscriptions/${SUB_ID}/resourceGroups/${RG}" >/dev/null
+
+echo "==> 建立 Container App（若已存在會失敗，請改用 az containerapp update）"
+# 一個 replica 常駐：NoShowReleaseWorker 要每分鐘跑，Supabase 也靠它保持活動（ADR 0003、0004）
+# 資料庫與金鑰存成 Container App 的 secret，再以 secretref 帶入環境變數
+az containerapp create -n "$APP_NAME" -g "$RG" --environment "$ENV_NAME" \
+  --image "$IMAGE" --target-port 8080 --ingress external \
+  --min-replicas 1 --max-replicas 1 --cpu 0.25 --memory 0.5Gi \
+  --secrets "db=${DB_CONNECTION_STRING}" "supabase-anon=${SUPABASE_ANON_KEY}" \
+  --env-vars \
+    "ConnectionStrings__Database=secretref:db" \
+    "Supabase__Url=${SUPABASE_URL}" \
+    "Supabase__AnonKey=secretref:supabase-anon" \
+    "Cors__AllowedOrigins__0=${FRONTEND_ORIGIN}" \
+    "ASPNETCORE_ENVIRONMENT=Production" >/dev/null
+
+FQDN=$(az containerapp show -n "$APP_NAME" -g "$RG" --query properties.configuration.ingress.fqdn -o tsv)
+
+cat <<EOF
+
+完成。請到 GitHub repo 的 Settings → Secrets and variables → Actions → Variables，新增：
+  AZURE_CLIENT_ID        = ${CLIENT_ID}
+  AZURE_TENANT_ID        = ${TENANT_ID}
+  AZURE_SUBSCRIPTION_ID  = ${SUB_ID}
+
+API 網址：https://${FQDN}
+EOF

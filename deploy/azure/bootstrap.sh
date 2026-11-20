@@ -19,7 +19,7 @@ ENV_NAME="cae-meetingroom"
 APP_NAME="ca-meetingroom"
 IDENTITY_NAME="id-github-meetingroom"
 GITHUB_REPO="changken/MeetingRoomSchedule"          # owner/repo
-FRONTEND_ORIGIN="<填前端的網址，例如 https://xxx.workers.dev>"
+FRONTEND_ORIGIN="https://meeting-room-web.pp24513.workers.dev"
 # --------------------
 
 # CI 只推 commit SHA 的 tag（沒有 latest），第一次建立要帶一個已存在的 SHA：

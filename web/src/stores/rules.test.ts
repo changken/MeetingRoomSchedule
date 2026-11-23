@@ -42,4 +42,14 @@ describe('規則參數載入', () => {
     await expect(store.load()).resolves.toBeTruthy()
     expect(get).toHaveBeenCalledTimes(2)
   })
+
+  it('同時載入失敗時各自收到錯誤，且之後可以重試', async () => {
+    get.mockImplementationOnce(() => Promise.resolve({ error: { detail: '壞了' }, response: { ok: false, status: 500 } }))
+    const store = useRulesStore()
+    const results = await Promise.allSettled([store.load(), store.load()])
+    expect(results.map((r) => r.status)).toEqual(['rejected', 'rejected'])
+    expect(get).toHaveBeenCalledTimes(1)
+    get.mockImplementation(ok)
+    await expect(store.load()).resolves.toBeTruthy()
+  })
 })

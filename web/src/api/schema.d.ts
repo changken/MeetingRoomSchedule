@@ -590,7 +590,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["PagedListOfResponse"];
+                    };
                 };
             };
         };
@@ -793,6 +795,37 @@ export interface components {
             displayName: string;
             role: string;
         };
+        GetMyBookingsCancellationItem: {
+            cancelledBy: components["schemas"]["GetMyBookingsPersonItem"];
+            /** Format: date-time */
+            cancelledAt: string;
+            reason: null | string;
+        };
+        GetMyBookingsPersonItem: {
+            /** Format: uuid */
+            id: string;
+            displayName: string;
+        };
+        GetMyBookingsResponse: {
+            /** Format: uuid */
+            id: string;
+            room: components["schemas"]["GetMyBookingsRoomItem"];
+            organizer: components["schemas"]["GetMyBookingsPersonItem"];
+            subject: string;
+            /** Format: int32 */
+            expectedAttendees: number | string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            status: string;
+            cancellation: null | components["schemas"]["GetMyBookingsCancellationItem"];
+        };
+        GetMyBookingsRoomItem: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         GetRoomScheduleScheduleItem: {
             /** Format: uuid */
             id: string;
@@ -830,6 +863,17 @@ export interface components {
         LoginRequest: {
             email: string;
             password: string;
+        };
+        PagedListOfResponse: {
+            items?: components["schemas"]["GetMyBookingsResponse"][];
+            /** Format: int32 */
+            page?: number | string;
+            /** Format: int32 */
+            pageSize?: number | string;
+            /** Format: int32 */
+            totalCount?: number | string;
+            hasNextPage?: boolean;
+            hasPreviousPage?: boolean;
         };
         RescheduleBookingRequest: {
             /** Format: uuid */

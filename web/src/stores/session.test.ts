@@ -110,4 +110,15 @@ describe('session store', () => {
     expect(store.status).toBe('anonymous')
     expect(store.me).toBeNull()
   })
+
+  it('登出呼叫失敗時，本機仍清掉身分並回到未登入', async () => {
+    hasSession()
+    apiGet.mockResolvedValue({ response: { status: 200 }, data: me })
+    const store = useSessionStore()
+    await store.init()
+    signOut.mockRejectedValue(new Error('network'))
+    await expect(store.signOut()).rejects.toThrow()
+    expect(store.status).toBe('anonymous')
+    expect(store.me).toBeNull()
+  })
 })

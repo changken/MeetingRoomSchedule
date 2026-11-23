@@ -31,6 +31,12 @@ export function createAppRouter(history: RouterHistory) {
       { path: '/bookings/new', name: 'booking-new', component: BookingNewView, meta: { access: 'employee' } },
       { path: '/login', name: 'login', component: LoginView, meta: { access: 'anonymous' } },
       { path: '/denied', name: 'denied', component: DeniedView, meta: { access: 'denied' } },
+      // 不存在的網址：導回各登入狀態的落地頁
+      {
+        path: '/:pathMatch(.*)*',
+        name: 'not-found',
+        redirect: () => ({ name: landingFor(useSessionStore().status) }),
+      },
     ],
   })
 

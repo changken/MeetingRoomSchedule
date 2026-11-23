@@ -38,3 +38,23 @@ describe('路由守衛', () => {
     expect(router.currentRoute.value.name).toBe('login')
   })
 })
+
+describe('不存在的網址', () => {
+  it('未登入會被導到登入頁', async () => {
+    const router = setup('anonymous')
+    await router.push('/no/such/page')
+    expect(router.currentRoute.value.name).toBe('login')
+  })
+
+  it('Employee 會被導回主畫面', async () => {
+    const router = setup('employee')
+    await router.push('/no/such/page')
+    expect(router.currentRoute.value.name).toBe('room-search')
+  })
+
+  it('被拒絕的 Account 會被導到拒絕頁', async () => {
+    const router = setup('denied')
+    await router.push('/no/such/page')
+    expect(router.currentRoute.value.name).toBe('denied')
+  })
+})

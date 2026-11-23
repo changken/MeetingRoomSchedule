@@ -15,7 +15,8 @@ const router = createAppRouter(createWebHistory())
 setUnauthorizedHandler(() => {
   const session = useSessionStore(pinia)
   if (session.status === 'employee') {
-    void session.signOut().then(() => router.replace({ name: 'login' }))
+    // signOut 失敗也要回登入頁
+    void session.signOut().catch(() => {}).then(() => router.replace({ name: 'login' }))
   }
 })
 

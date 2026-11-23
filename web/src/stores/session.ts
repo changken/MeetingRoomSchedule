@@ -60,10 +60,14 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   async function signOut() {
-    await supabase.auth.signOut()
-    me.value = null
-    error.value = null
-    status.value = 'anonymous'
+    try {
+      await supabase.auth.signOut()
+    } finally {
+      // 呼叫失敗也要清掉本機狀態，否則路由守衛會把人從登入頁彈回主畫面
+      me.value = null
+      error.value = null
+      status.value = 'anonymous'
+    }
   }
 
   return { status, me, error, init, signIn, signOut }

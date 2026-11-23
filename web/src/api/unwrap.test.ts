@@ -22,3 +22,10 @@ describe('API 回應轉成錯誤訊息', () => {
     expect(error.network).toBe(true)
   })
 })
+
+describe('成功但沒有 body 的回應', () => {
+  it('204 不當成失敗，回傳 undefined', async () => {
+    const request = Promise.resolve({ response: { status: 204, ok: true } as Response })
+    await expect(unwrap(request)).resolves.toBeUndefined()
+  })
+})

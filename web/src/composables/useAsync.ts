@@ -8,18 +8,25 @@ export function useAsync<T>(load: () => Promise<T>) {
   const error = ref<string | null>(null)
   const network = ref(false)
 
+  // 請求序號：只接受最新一次呼叫的結果，避免舊回應蓋掉新資料
+  let latest = 0
+
   async function run() {
+    const current = ++latest
     loading.value = true
     error.value = null
     network.value = false
     try {
-      data.value = await load()
+      const result = await load()
+      if (current !== latest) return
+      data.value = result
     } catch (e) {
+      if (current !== latest) return
       data.value = null
       error.value = e instanceof Error ? e.message : '發生未知錯誤'
       network.value = e instanceof ApiError && e.network
     } finally {
-      loading.value = false
+      if (current === latest) loading.value = false
     }
   }
 

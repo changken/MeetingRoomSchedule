@@ -119,6 +119,7 @@ public static class GetMyBookings
                 return result.Match(Results.Ok, CustomResults.Problem);
             })
             .WithTags("Bookings")
+            .Produces<PagedList<Response>>(StatusCodes.Status200OK)
             .RequireAuthorization();
         }
     }

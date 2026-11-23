@@ -6,7 +6,7 @@ import { unwrap } from '../api/unwrap'
 import AppLayout from '../components/AppLayout.vue'
 import AsyncState from '../components/AsyncState.vue'
 import BookingReschedule from '../components/BookingReschedule.vue'
-import Modal from '../components/Modal.vue'
+import CancelDialog from '../components/CancelDialog.vue'
 import { useAsync } from '../composables/useAsync'
 import { canCancel, canCheckIn, canReschedule } from '../lib/bookingActions'
 import { utcToTaipeiDate, utcToTaipeiTime } from '../lib/taipei'
@@ -64,37 +64,9 @@ async function checkIn(b: MyBooking) {
 }
 
 const cancelling = ref<MyBooking | null>(null)
-const reason = ref('')
-const cancelError = ref<string | null>(null)
-const cancelBusy = ref(false)
 
-function openCancel(b: MyBooking) {
-  cancelling.value = b
-  reason.value = ''
-  cancelError.value = null
-}
-
-async function confirmCancel() {
-  if (!cancelling.value || cancelBusy.value) return
-  cancelBusy.value = true
-  cancelError.value = null
-  let ok = false
-  try {
-    await unwrap(
-      api.POST('/bookings/{id}/cancel', {
-        params: { path: { id: cancelling.value.id } },
-        body: { reason: reason.value.trim() || null },
-      }),
-    )
-    ok = true
-  } catch (e) {
-    // 過了報到截止才取消，後端回「預約已被釋放」，原樣顯示在對話框裡
-    cancelError.value = e instanceof Error ? e.message : '發生未知錯誤'
-  } finally {
-    cancelBusy.value = false
-  }
-  if (ok) cancelling.value = null
-  await list.run()
+function cancelSettled() {
+  void list.run()
 }
 
 const rescheduling = ref<MyBooking | null>(null)
@@ -159,7 +131,7 @@ onMounted(list.run)
                       type="button"
                       class="btn btn-outline-danger btn-sm"
                       data-testid="cancel"
-                      @click="openCancel(b)"
+                      @click="cancelling = b"
                     >
                       取消
                     </button>
@@ -177,17 +149,13 @@ onMounted(list.run)
       </AsyncState>
     </template>
 
-    <Modal v-if="cancelling" title="取消預約" @close="cancelling = null">
-      <p>確定要取消「{{ cancelling.subject }}」嗎？</p>
-      <label class="form-label mb-0 w-100">
-        原因（選填）
-        <input v-model="reason" class="form-control" type="text" data-testid="cancel-reason" />
-      </label>
-      <div v-if="cancelError" class="alert alert-danger mt-3 mb-0" role="alert" data-testid="cancel-error">{{ cancelError }}</div>
-      <template #footer>
-        <button type="button" class="btn btn-secondary" @click="cancelling = null">不取消</button>
-        <button type="button" class="btn btn-danger" :disabled="cancelBusy" data-testid="cancel-confirm" @click="confirmCancel">確定取消</button>
-      </template>
-    </Modal>
+    <CancelDialog
+      v-if="cancelling"
+      :booking-id="cancelling.id"
+      :subject="cancelling.subject"
+      @close="cancelling = null"
+      @done="((cancelling = null), cancelSettled())"
+      @failed="cancelSettled"
+    />
   </AppLayout>
 </template>

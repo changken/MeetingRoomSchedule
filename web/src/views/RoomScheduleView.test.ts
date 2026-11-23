@@ -8,14 +8,17 @@ import { useSessionStore } from '../stores/session'
 import RoomScheduleView from './RoomScheduleView.vue'
 
 vi.mock('../lib/supabase', () => ({ supabase: { auth: {} } }))
-vi.mock('../api/client', () => ({ api: { GET: vi.fn() }, setUnauthorizedHandler: vi.fn() }))
+vi.mock('../api/client', () => ({ api: { GET: vi.fn(), POST: vi.fn() }, setUnauthorizedHandler: vi.fn() }))
 
 const get = api.GET as unknown as ReturnType<typeof vi.fn>
+const post = api.POST as unknown as ReturnType<typeof vi.fn>
 
-async function mountPage() {
+async function mountPage(role = 'employee') {
   const pinia = createPinia()
   setActivePinia(pinia)
-  useSessionStore().status = 'employee'
+  const session = useSessionStore()
+  session.status = 'employee'
+  session.me = { id: 'me', email: 'me@x.y', displayName: 'Me', role }
   const router = createAppRouter(createMemoryHistory())
   await router.push('/rooms/r1/schedule?date=2026-11-20')
   await router.isReady()
@@ -69,5 +72,79 @@ describe('會議室時程', () => {
     )
     const wrapper = await mountPage()
     expect(wrapper.text()).toContain('找不到會議室 r1')
+  })
+})
+
+const rules = {
+  slotMinutes: 15,
+  minDurationMinutes: 15,
+  maxDurationMinutes: 240,
+  bookingHorizonDays: 30,
+  openingTime: '08:00',
+  closingTime: '20:00',
+  timeZone: 'Asia/Taipei',
+  openDays: [1, 2, 3, 4, 5],
+  checkInOpensBeforeMinutes: 10,
+  checkInDeadlineMinutes: 15,
+}
+
+// 明天的預約，才不會因為「現在」過了報到截止而失去取消按鈕
+function item(id: string, organizerId: string, status = 'confirmed') {
+  const start = new Date(Date.now() + 24 * 3600_000)
+  return {
+    id,
+    period: { start: start.toISOString(), end: new Date(start.getTime() + 3600_000).toISOString() },
+    subject: `會議 ${id}`,
+    organizer: { id: organizerId, displayName: organizerId },
+    status,
+  }
+}
+
+function serve(items: unknown[]) {
+  get.mockImplementation(async (path: string) => {
+    if (path === '/rooms') return { data: [room] }
+    if (path === '/booking-rules') return { data: rules }
+    return { data: items }
+  })
+}
+
+describe('會議室時程：管理員取消別人的預約', () => {
+  beforeEach(() => {
+    get.mockReset()
+    post.mockReset().mockResolvedValue({ response: { ok: true, status: 200 } })
+  })
+
+  it('管理員只在別人的有效預約上看到取消按鈕', async () => {
+    serve([item('b1', 'other'), item('b2', 'me'), item('b3', 'other', 'checked_in')])
+    const wrapper = await mountPage('admin')
+    const rows = wrapper.findAll('li')
+    expect(rows[0].find('[data-testid="admin-cancel"]').exists()).toBe(true)
+    expect(rows[1].find('[data-testid="admin-cancel"]').exists()).toBe(false)
+    expect(rows[2].find('[data-testid="admin-cancel"]').exists()).toBe(false)
+  })
+
+  it('一般員工看不到別人預約的取消按鈕', async () => {
+    serve([item('b1', 'other')])
+    const wrapper = await mountPage('employee')
+    expect(wrapper.find('[data-testid="admin-cancel"]').exists()).toBe(false)
+  })
+
+  it('取消原因必填，填了才能確定，取消後重新載入時程', async () => {
+    serve([item('b1', 'other')])
+    const wrapper = await mountPage('admin')
+    await wrapper.find('[data-testid="admin-cancel"]').trigger('click')
+    const confirm = wrapper.find('[data-testid="cancel-confirm"]')
+    expect((confirm.element as HTMLButtonElement).disabled).toBe(true)
+    await wrapper.find('[data-testid="cancel-reason"]').setValue('會議室要維修')
+    expect((confirm.element as HTMLButtonElement).disabled).toBe(false)
+    serve([])
+    await confirm.trigger('click')
+    await flushPromises()
+    expect(post).toHaveBeenCalledWith('/bookings/{id}/cancel', {
+      params: { path: { id: 'b1' } },
+      body: { reason: '會議室要維修' },
+    })
+    expect(wrapper.find('[data-testid="modal"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="empty"]').exists()).toBe(true)
   })
 })

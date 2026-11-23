@@ -57,13 +57,36 @@ jobs:
       - name: Test
         run: pnpm test
 
+  # 判斷這次 push 有沒有動到 web/ 以外的檔案。只改前端時不重建 API image、
+  # 也不部署 API（不會重啟 replica）。before 不存在（新分支、force push）時一律視為有變動
+  changes:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.diff.outputs.api }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: diff
+        run: |
+          before="${{ github.event.before }}"
+          api=true
+          if git cat-file -e "$before^{commit}" 2>/dev/null; then
+            # 先寫進檔案再 grep：grep -q 提早結束會讓 git diff 吃 SIGPIPE（pipefail 下誤判）
+            git diff --name-only "$before" "${{ github.sha }}" > changed.txt
+            grep -qv '^web/' changed.txt || api=false
+          fi
+          echo "api=$api" >> "$GITHUB_OUTPUT"
+
   # 只在 push 到 main 時 build image。同時支援兩種架構：
   # amd64 給 Azure Container Apps，arm64 給叢集（Oracle A1，兩台都是 arm64）。
   # 兩個架構各用原生 runner build（不需要 QEMU），只以 digest 推上去，
   # 之後由 image-manifest 合併成同一個 SHA tag
   image:
-    if: github.event_name == 'push'
-    needs: [build-and-test, web]
+    if: github.event_name == 'push' && needs.changes.outputs.api == 'true'
+    needs: [build-and-test, web, changes]
     strategy:
       matrix:
         include:

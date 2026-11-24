@@ -11,6 +11,7 @@ import { useAsync } from '../composables/useAsync'
 import { conflictingBookingOf, type ConflictingBooking } from '../lib/conflict'
 import { createKeyMap } from '../lib/idempotency'
 import { parseSearchQuery } from '../lib/searchQuery'
+import { currentTime } from '../lib/clock'
 import { taipeiToUtcIso, utcToTaipeiDate, utcToTaipeiTime } from '../lib/taipei'
 import { useRulesStore } from '../stores/rules'
 
@@ -19,7 +20,7 @@ const rulesStore = useRulesStore()
 
 const form = ref<BookingFormValue>({
   roomId: '',
-  period: { date: utcToTaipeiDate(new Date()), start: '', end: '' },
+  period: { date: utcToTaipeiDate(currentTime()), start: '', end: '' },
   subject: '',
   attendees: 1,
 })
@@ -77,7 +78,7 @@ function bookAgain() {
 async function init() {
   await setup.run()
   if (!setup.data.value) return
-  const state = parseSearchQuery(route.query, setup.data.value.rules, [], utcToTaipeiDate(new Date()))
+  const state = parseSearchQuery(route.query, setup.data.value.rules, [], utcToTaipeiDate(currentTime()))
   const wanted = route.query.roomId
   form.value = {
     ...form.value,

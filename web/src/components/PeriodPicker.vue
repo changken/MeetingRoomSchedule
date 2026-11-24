@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { endOptions, isOpenDay, startOptions, type BookingRules } from '../lib/slots'
+import { currentTime } from '../lib/clock'
 import { taipeiToUtcIso, utcToTaipeiDate } from '../lib/taipei'
 
 export interface PeriodValue {
@@ -12,7 +13,7 @@ export interface PeriodValue {
 // 日期加開始、結束時間兩個下拉選單；選項由規則端點的數字產生。
 // #59 建立預約、#60 改期會重用
 // now 預設是現在，測試時可以指定。已經過去的日期和時間只是不讓選，擋下請求的仍是後端
-const props = withDefaults(defineProps<{ rules: BookingRules; now?: Date }>(), { now: () => new Date() })
+const props = withDefaults(defineProps<{ rules: BookingRules; now?: Date }>(), { now: () => currentTime() })
 const model = defineModel<PeriodValue>({ required: true })
 
 const starts = computed(() => startOptions(props.rules))

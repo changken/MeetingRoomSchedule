@@ -9,6 +9,7 @@ import AsyncState from '../components/AsyncState.vue'
 import CancelDialog from '../components/CancelDialog.vue'
 import { useAsync } from '../composables/useAsync'
 import { canCancel } from '../lib/bookingActions'
+import { currentTime } from '../lib/clock'
 import { utcToTaipeiDate, utcToTaipeiTime } from '../lib/taipei'
 import { useRulesStore } from '../stores/rules'
 import { useSessionStore } from '../stores/session'
@@ -20,7 +21,7 @@ const router = useRouter()
 
 const roomId = computed(() => String(route.params.id))
 const date = ref(
-  typeof route.query.date === 'string' && route.query.date ? route.query.date : utcToTaipeiDate(new Date()),
+  typeof route.query.date === 'string' && route.query.date ? route.query.date : utcToTaipeiDate(currentTime()),
 )
 
 const statusLabel: Record<string, string> = { confirmed: '已預約', checked_in: '已報到' }
@@ -32,14 +33,14 @@ const schedule = useAsync(async () => {
     unwrap(api.GET('/rooms/{id}/schedule', { params: { path: { id: roomId.value }, query: { date: date.value } } })),
     session.me?.role === 'admin' ? rulesStore.load() : Promise.resolve(null),
   ])
-  now.value = new Date()
+  now.value = currentTime()
   return { room: rooms.find((r) => r.id === roomId.value) ?? null, items, rules }
 })
 
 type ScheduleItem = components['schemas']['GetRoomScheduleScheduleItem']
 
 // 管理員可以取消別人的已預約。過了報到截止、排程還沒釋放的那段時間，按鈕留著但停用，不再打後端
-const now = ref(new Date())
+const now = ref(currentTime())
 function showAdminCancel(item: ScheduleItem): boolean {
   return session.me?.role === 'admin' && item.organizer.id !== session.me.id && item.status === 'confirmed'
 }

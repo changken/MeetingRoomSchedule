@@ -2,12 +2,19 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
+import type { components } from '../api/schema'
 import { unwrap } from '../api/unwrap'
 import AppLayout from '../components/AppLayout.vue'
 import AsyncState from '../components/AsyncState.vue'
+import CancelDialog from '../components/CancelDialog.vue'
 import { useAsync } from '../composables/useAsync'
+import { canCancel } from '../lib/bookingActions'
 import { utcToTaipeiDate, utcToTaipeiTime } from '../lib/taipei'
+import { useRulesStore } from '../stores/rules'
+import { useSessionStore } from '../stores/session'
 
+const session = useSessionStore()
+const rulesStore = useRulesStore()
 const route = useRoute()
 const router = useRouter()
 
@@ -19,12 +26,33 @@ const date = ref(
 const statusLabel: Record<string, string> = { confirmed: '已預約', checked_in: '已報到' }
 
 const schedule = useAsync(async () => {
-  const [rooms, items] = await Promise.all([
+  // 規則參數只有管理員的取消按鈕要用（判斷報到截止前），員工不必多打一個請求
+  const [rooms, items, rules] = await Promise.all([
     unwrap(api.GET('/rooms')),
     unwrap(api.GET('/rooms/{id}/schedule', { params: { path: { id: roomId.value }, query: { date: date.value } } })),
+    session.me?.role === 'admin' ? rulesStore.load() : Promise.resolve(null),
   ])
-  return { room: rooms.find((r) => r.id === roomId.value) ?? null, items }
+  now.value = new Date()
+  return { room: rooms.find((r) => r.id === roomId.value) ?? null, items, rules }
 })
+
+type ScheduleItem = components['schemas']['GetRoomScheduleScheduleItem']
+
+// 管理員可以取消別人的已預約。過了報到截止、排程還沒釋放的那段時間，按鈕留著但停用，不再打後端
+const now = ref(new Date())
+function showAdminCancel(item: ScheduleItem): boolean {
+  return session.me?.role === 'admin' && item.organizer.id !== session.me.id && item.status === 'confirmed'
+}
+function cancelDisabled(item: ScheduleItem): boolean {
+  const rules = schedule.data.value?.rules
+  return !rules || !canCancel({ status: item.status, start: item.period.start }, rules, now.value)
+}
+const cancelling = ref<ScheduleItem | null>(null)
+
+function cancelDone() {
+  cancelling.value = null
+  void schedule.run()
+}
 
 // 日期改了就重新載入，並把日期寫回網址，重新整理或分享連結都不會掉
 watch(
@@ -66,8 +94,29 @@ watch(
           </div>
           <div>{{ item.subject }}</div>
           <div class="text-body-secondary small">預約人：{{ item.organizer.displayName }}</div>
+          <button
+            v-if="showAdminCancel(item)"
+            type="button"
+            class="btn btn-outline-danger btn-sm mt-2"
+            :disabled="cancelDisabled(item)"
+            :title="cancelDisabled(item) ? '已過報到截止，預約即將被釋放' : undefined"
+            data-testid="admin-cancel"
+            @click="cancelling = item"
+          >
+            取消預約
+          </button>
         </li>
       </ul>
     </AsyncState>
+
+    <CancelDialog
+      v-if="cancelling"
+      :booking-id="cancelling.id"
+      :subject="cancelling.subject"
+      reason-required
+      @close="cancelling = null"
+      @done="cancelDone"
+      @failed="schedule.run()"
+    />
   </AppLayout>
 </template>

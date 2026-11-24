@@ -61,7 +61,7 @@ const attendees = field('attendees')
       <div v-if="conflict" class="alert alert-danger mt-2 mb-0" role="alert" data-testid="conflict">
         <div class="fw-bold">{{ error }}</div>
         <div>
-          {{ utcToTaipeiTime(conflict.start) }}–{{ utcToTaipeiTime(conflict.end) }}（台北時間）　{{ conflict.subject }}　預約人：{{
+          {{ utcToTaipeiTime(conflict.start) }}–{{ utcToTaipeiTime(conflict.end) }}（台北時間）&emsp;{{ conflict.subject }}&emsp;預約人：{{
             conflict.organizer.displayName
           }}
         </div>

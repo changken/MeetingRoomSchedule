@@ -5,7 +5,7 @@ import type { components } from '../api/schema'
 import { unwrap } from '../api/unwrap'
 import AppLayout from '../components/AppLayout.vue'
 import AsyncState from '../components/AsyncState.vue'
-import Modal from '../components/Modal.vue'
+import AppModal from '../components/AppModal.vue'
 import { useAsync } from '../composables/useAsync'
 
 type Equipment = components['schemas']['ListEquipmentResponse']
@@ -99,15 +99,15 @@ onMounted(list.run)
       </ul>
     </AsyncState>
 
-    <Modal v-if="deleting" title="刪除設備" @close="deleting = null">
+    <AppModal v-if="deleting" title="刪除設備" @close="deleting = null">
       <p class="mb-0">確定要刪除「{{ deleting.name }}」嗎？</p>
       <template #footer>
         <button type="button" class="btn btn-secondary" @click="deleting = null">不刪除</button>
         <button type="button" class="btn btn-danger" data-testid="delete-confirm" @click="remove(deleting)">確定刪除</button>
       </template>
-    </Modal>
+    </AppModal>
 
-    <Modal v-if="formOpen" :title="editing ? '修改設備' : '新增設備'" @close="formOpen = false">
+    <AppModal v-if="formOpen" :title="editing ? '修改設備' : '新增設備'" @close="formOpen = false">
       <label class="form-label w-100">
         代碼
         <input v-model="code" class="form-control" type="text" :disabled="!!editing" data-testid="equipment-code" />
@@ -121,6 +121,6 @@ onMounted(list.run)
         <button type="button" class="btn btn-secondary" @click="formOpen = false">取消</button>
         <button type="button" class="btn btn-primary" :disabled="formBusy" data-testid="form-submit" @click="submitForm">儲存</button>
       </template>
-    </Modal>
+    </AppModal>
   </AppLayout>
 </template>

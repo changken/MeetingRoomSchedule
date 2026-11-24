@@ -5,7 +5,7 @@ import type { components } from '../api/schema'
 import { unwrap } from '../api/unwrap'
 import AppLayout from '../components/AppLayout.vue'
 import AsyncState from '../components/AsyncState.vue'
-import Modal from '../components/Modal.vue'
+import AppModal from '../components/AppModal.vue'
 import { useAsync } from '../composables/useAsync'
 
 type Room = components['schemas']['GetRoomsResponse']
@@ -132,7 +132,7 @@ onMounted(list.run)
             <div>
               <span class="fw-bold">{{ r.name }}</span>
               <span v-if="!r.isActive" class="badge text-bg-warning ms-2" data-testid="inactive">已停用</span>
-              <div class="small text-body-secondary">容量 {{ r.capacity }} 人　設備：{{ r.equipment.map((e) => e.name).join('、') || '無' }}</div>
+              <div class="small text-body-secondary">容量 {{ r.capacity }} 人&emsp;設備：{{ r.equipment.map((e) => e.name).join('、') || '無' }}</div>
             </div>
             <div class="d-flex gap-1 align-self-start">
               <button type="button" class="btn btn-outline-primary btn-sm" data-testid="edit" @click="openForm(r)">修改</button>
@@ -153,7 +153,7 @@ onMounted(list.run)
       </ul>
     </AsyncState>
 
-    <Modal v-if="formOpen" :title="editing ? '修改會議室' : '新增會議室'" @close="formOpen = false">
+    <AppModal v-if="formOpen" :title="editing ? '修改會議室' : '新增會議室'" @close="formOpen = false">
       <label class="form-label w-100">
         名稱
         <input v-model="name" class="form-control" type="text" data-testid="room-name" />
@@ -167,9 +167,9 @@ onMounted(list.run)
         <button type="button" class="btn btn-secondary" @click="formOpen = false">取消</button>
         <button type="button" class="btn btn-primary" :disabled="formBusy || capacityInvalid" data-testid="form-submit" @click="submitForm">儲存</button>
       </template>
-    </Modal>
+    </AppModal>
 
-    <Modal v-if="equipmentRoom" :title="`設定設備：${equipmentRoom.name}`" @close="equipmentRoom = null">
+    <AppModal v-if="equipmentRoom" :title="`設定設備：${equipmentRoom.name}`" @close="equipmentRoom = null">
       <p v-if="!list.data.value?.equipment.length" class="text-body-secondary mb-0">還沒有設備，請先到設備維護頁建立。</p>
       <div v-for="e in list.data.value?.equipment" :key="e.id" class="form-check">
         <input :id="`eq-${e.id}`" v-model="selectedCodes" class="form-check-input" type="checkbox" :value="e.code" data-testid="equipment-option" />
@@ -180,6 +180,6 @@ onMounted(list.run)
         <button type="button" class="btn btn-secondary" @click="equipmentRoom = null">取消</button>
         <button type="button" class="btn btn-primary" :disabled="equipmentBusy" data-testid="equipment-submit" @click="submitEquipment">儲存</button>
       </template>
-    </Modal>
+    </AppModal>
   </AppLayout>
 </template>

@@ -24,5 +24,6 @@
 ## 測試
 
 - Vitest 加 Vue Test Utils；測試檔跟被測檔放在一起（`*.test.ts`），描述用中文講行為，例如 `未登入進主畫面會被導到登入頁`
-- 完成的標準：`pnpm build` 和 `pnpm test` 都通過
+- 完成的標準：`pnpm lint`、`pnpm build` 和 `pnpm test` 都通過。lint 規則見 `web/eslint.config.js`，違反時改程式，不用 `eslint-disable` 繞過
+- 測試分層、驗收條件怎麼分、用 browser agent 操作時怎麼選時段，見 `docs/agents/web-testing.md`
 - 這裡的測試不保證後端規則。重疊、併發這類規則由後端整合測試保證，前端只驗證畫面怎麼呈現後端的回應

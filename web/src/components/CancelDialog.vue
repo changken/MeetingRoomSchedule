@@ -3,7 +3,7 @@
 import { computed, ref } from 'vue'
 import { api } from '../api/client'
 import { unwrap } from '../api/unwrap'
-import Modal from './Modal.vue'
+import AppModal from './AppModal.vue'
 
 const props = defineProps<{ bookingId: string; subject: string; reasonRequired?: boolean }>()
 // done：取消成功；failed：被後端擋下（錯誤已顯示在對話框裡，父層要重新載入以後端狀態為準）
@@ -37,7 +37,7 @@ async function confirm() {
 </script>
 
 <template>
-  <Modal title="取消預約" @close="emit('close')">
+  <AppModal title="取消預約" @close="emit('close')">
     <p>確定要取消「{{ subject }}」嗎？</p>
     <label class="form-label mb-0 w-100">
       {{ reasonRequired ? '原因（必填）' : '原因（選填）' }}
@@ -48,5 +48,5 @@ async function confirm() {
       <button type="button" class="btn btn-secondary" @click="emit('close')">不取消</button>
       <button type="button" class="btn btn-danger" :disabled="busy || missingReason" data-testid="cancel-confirm" @click="confirm">確定取消</button>
     </template>
-  </Modal>
+  </AppModal>
 </template>

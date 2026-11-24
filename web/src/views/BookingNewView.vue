@@ -98,7 +98,7 @@ onMounted(init)
 
     <div v-if="created" class="alert alert-success" role="status" data-testid="created">
       <h2 class="h5">預約成功</h2>
-      <div>{{ created.room.name }}　{{ form.period.date }} {{ utcToTaipeiTime(created.start) }}–{{ utcToTaipeiTime(created.end) }}（台北時間）</div>
+      <div>{{ created.room.name }}&emsp;{{ form.period.date }} {{ utcToTaipeiTime(created.start) }}–{{ utcToTaipeiTime(created.end) }}（台北時間）</div>
       <div>主題：{{ created.subject }}</div>
       <div>狀態：{{ statusLabel[created.status] ?? created.status }}</div>
       <button type="button" class="btn btn-outline-success btn-sm mt-2" @click="bookAgain">再預約一筆</button>

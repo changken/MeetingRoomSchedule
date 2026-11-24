@@ -100,10 +100,10 @@ onMounted(list.run)
               <div class="d-flex flex-wrap justify-content-between gap-2">
                 <div>
                   <div class="fw-bold">{{ b.subject }}</div>
-                  <div>{{ b.room.name }}　{{ utcToTaipeiDate(b.start) }} {{ utcToTaipeiTime(b.start) }}–{{ utcToTaipeiTime(b.end) }}（台北時間）</div>
+                  <div>{{ b.room.name }}&emsp;{{ utcToTaipeiDate(b.start) }} {{ utcToTaipeiTime(b.start) }}–{{ utcToTaipeiTime(b.end) }}（台北時間）</div>
                   <div v-if="b.cancellation" class="small text-body-secondary" data-testid="cancellation">
                     取消者：{{ b.cancellation.cancelledBy.displayName
-                    }}<template v-if="b.cancellation.reason">　原因：{{ b.cancellation.reason }}</template>
+                    }}<template v-if="b.cancellation.reason">&emsp;原因：{{ b.cancellation.reason }}</template>
                   </div>
                 </div>
                 <div class="text-end">

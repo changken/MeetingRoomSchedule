@@ -12,6 +12,20 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # PR 的 base 一律是 main。疊在別的 PR 上時，下層先合併，上層的內容就不會進 main（#87 的教訓）
+  pr-base:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: base 必須是 main
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$BASE_REF" != "main" ]; then
+            echo "::error::這個 PR 的 base 是 $BASE_REF，必須是 main"
+            exit 1
+          fi
+
   build-and-test:
     runs-on: ubuntu-latest
     steps:

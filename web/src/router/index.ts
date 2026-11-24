@@ -3,6 +3,7 @@ import { useSessionStore, type SessionStatus } from '../stores/session'
 import BookingNewView from '../views/BookingNewView.vue'
 import DeniedView from '../views/DeniedView.vue'
 import LoginView from '../views/LoginView.vue'
+import MyBookingsView from '../views/MyBookingsView.vue'
 import RoomScheduleView from '../views/RoomScheduleView.vue'
 import RoomSearchView from '../views/RoomSearchView.vue'
 
@@ -29,6 +30,7 @@ export function createAppRouter(history: RouterHistory) {
       { path: '/', name: 'room-search', component: RoomSearchView, meta: { access: 'employee' } },
       { path: '/rooms/:id/schedule', name: 'room-schedule', component: RoomScheduleView, meta: { access: 'employee' } },
       { path: '/bookings/new', name: 'booking-new', component: BookingNewView, meta: { access: 'employee' } },
+      { path: '/bookings/mine', name: 'my-bookings', component: MyBookingsView, meta: { access: 'employee' } },
       { path: '/login', name: 'login', component: LoginView, meta: { access: 'anonymous' } },
       { path: '/denied', name: 'denied', component: DeniedView, meta: { access: 'denied' } },
       // 不存在的網址：導回各登入狀態的落地頁

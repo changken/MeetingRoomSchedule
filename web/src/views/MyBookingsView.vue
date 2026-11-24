@@ -9,6 +9,7 @@ import BookingReschedule from '../components/BookingReschedule.vue'
 import CancelDialog from '../components/CancelDialog.vue'
 import { useAsync } from '../composables/useAsync'
 import { canCancel, canCheckIn, canReschedule } from '../lib/bookingActions'
+import { currentTime } from '../lib/clock'
 import { utcToTaipeiDate, utcToTaipeiTime } from '../lib/taipei'
 import { useRulesStore } from '../stores/rules'
 
@@ -26,8 +27,8 @@ const rulesStore = useRulesStore()
 const page = ref(1)
 
 // 按鈕顯示條件要跟著時間走，所以載入時和定時都更新「現在」
-const now = ref(new Date())
-const timer = setInterval(() => (now.value = new Date()), 30_000)
+const now = ref(currentTime())
+const timer = setInterval(() => (now.value = currentTime()), 30_000)
 onUnmounted(() => clearInterval(timer))
 
 const list = useAsync(async () => {
@@ -35,7 +36,7 @@ const list = useAsync(async () => {
     rulesStore.load(),
     unwrap(api.GET('/bookings/mine', { params: { query: { page: page.value, pageSize: PAGE_SIZE } } })),
   ])
-  now.value = new Date()
+  now.value = currentTime()
   return { rules, ...result }
 })
 

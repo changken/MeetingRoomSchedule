@@ -126,7 +126,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 ### Issue tracker
 
-Issue 和 spec 放在 GitHub（changken/MeetingRoomSchedule）的 Issues，用 `gh` CLI 操作。見 `docs/agents/issue-tracker.md`。
+Issue 和 spec 放在 GitHub（changken/MeetingRoomSchedule）的 Issues，用 `gh` CLI 操作。見 `docs/agents/issue-tracker.md`。PR 的 base 一律是 `main`，CI 的 `pr-base` 會擋其他 base。
 
 ### Triage labels
 

@@ -15,7 +15,8 @@ WORKDIR /src
 COPY ["Directory.Packages.props", "."]
 COPY ["Directory.Build.props", "."]
 COPY ["src/MeetingRoomSchedule.Api/MeetingRoomSchedule.Api.csproj", "src/MeetingRoomSchedule.Api/"]
-RUN dotnet restore "./src/MeetingRoomSchedule.Api/MeetingRoomSchedule.Api.csproj"
+COPY ["src/MeetingRoomSchedule.Api/packages.lock.json", "src/MeetingRoomSchedule.Api/"]
+RUN dotnet restore "./src/MeetingRoomSchedule.Api/MeetingRoomSchedule.Api.csproj" --locked-mode
 COPY . .
 WORKDIR "/src/src/MeetingRoomSchedule.Api"
 RUN dotnet build "./MeetingRoomSchedule.Api.csproj" -c $BUILD_CONFIGURATION -o /app/build

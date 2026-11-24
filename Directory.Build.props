@@ -19,6 +19,14 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
 
 	<NoWarn>NU1608</NoWarn>
+
+	<!-- 供應鏈防護：鎖定每個套件（含間接依賴）的版本與雜湊，CI 用 locked mode 還原，不一致就失敗 -->
+	<RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+
+	<!-- 漏洞掃描含間接依賴。新公告的漏洞（NU1901~NU1904）只警告，不讓昨天還能 build 的專案今天突然失敗 -->
+	<NuGetAudit>true</NuGetAudit>
+	<NuGetAuditMode>all</NuGetAuditMode>
+	<WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
   </PropertyGroup>
   <ItemGroup Condition="'$(MSBuildProjectExtension)' != '.dcproj'">
     <PackageReference Include="SonarAnalyzer.CSharp">

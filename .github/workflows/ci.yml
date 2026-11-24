@@ -12,6 +12,20 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # PR 的 base 一律是 main。疊在別的 PR 上時，下層先合併，上層的內容就不會進 main（#87 的教訓）
+  pr-base:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: base 必須是 main
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$BASE_REF" != "main" ]; then
+            echo "::error::這個 PR 的 base 是 $BASE_REF，必須是 main"
+            exit 1
+          fi
+
   build-and-test:
     runs-on: ubuntu-latest
     steps:
@@ -21,8 +35,12 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      # 鎖定模式：packages.lock.json 與專案不一致就失敗，避免 CI 裝到不同版本的套件
+      - name: Restore
+        run: dotnet restore MeetingRoomSchedule.slnx --locked-mode --nologo
+
       - name: Build
-        run: dotnet build MeetingRoomSchedule.slnx --nologo
+        run: dotnet build MeetingRoomSchedule.slnx --no-restore --nologo
 
       # 整合測試用 Testcontainers，GitHub runner 內建 Docker，不需額外設定
       - name: Test
@@ -40,7 +58,6 @@ jobs:
 
       - uses: pnpm/action-setup@v4
         with:
-          version: 10
           package_json_file: web/package.json
 
       - uses: actions/setup-node@v4
@@ -50,6 +67,9 @@ jobs:
           cache-dependency-path: web/pnpm-lock.yaml
 
       - run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
 
       - name: Build
         run: pnpm build

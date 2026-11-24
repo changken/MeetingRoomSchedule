@@ -9,6 +9,7 @@ import PeriodPicker, { type PeriodValue } from '../components/PeriodPicker.vue'
 import { useAsync } from '../composables/useAsync'
 import { parseSearchQuery, toSearchQuery } from '../lib/searchQuery'
 import { isOpenDay } from '../lib/slots'
+import { currentTime } from '../lib/clock'
 import { taipeiToUtcIso, utcToTaipeiDate } from '../lib/taipei'
 import { useRulesStore } from '../stores/rules'
 
@@ -24,7 +25,7 @@ const rulesStore = useRulesStore()
 const route = useRoute()
 const router = useRouter()
 
-const period = ref<PeriodValue>({ date: utcToTaipeiDate(new Date()), start: '', end: '' })
+const period = ref<PeriodValue>({ date: utcToTaipeiDate(currentTime()), start: '', end: '' })
 const attendees = ref(1)
 const selectedEquipment = ref<string[]>([])
 
@@ -35,7 +36,7 @@ const setup = useAsync(async () => {
     unwrap(api.GET('/equipment')),
     unwrap(api.GET('/rooms')),
   ])
-  return { rules, equipment, rooms: rooms as RoomRow[] }
+  return { rules, equipment, rooms }
 })
 
 // 找空房的結果；還沒搜尋過時畫面顯示全部會議室
@@ -79,7 +80,7 @@ async function init() {
     route.query,
     setup.data.value.rules,
     setup.data.value.equipment.map((e) => e.code),
-    utcToTaipeiDate(new Date()),
+    utcToTaipeiDate(currentTime()),
   )
   period.value = { date: state.date, start: state.start, end: state.end }
   attendees.value = state.attendees

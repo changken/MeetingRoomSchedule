@@ -89,8 +89,8 @@ const rules = {
 }
 
 // 明天的預約，才不會因為「現在」過了報到截止而失去取消按鈕
-function item(id: string, organizerId: string, status = 'confirmed') {
-  const start = new Date(Date.now() + 24 * 3600_000)
+function item(id: string, organizerId: string, status = 'confirmed', offsetMs = 24 * 3600_000) {
+  const start = new Date(Date.now() + offsetMs)
   return {
     id,
     period: { start: start.toISOString(), end: new Date(start.getTime() + 3600_000).toISOString() },
@@ -146,5 +146,16 @@ describe('會議室時程：管理員取消別人的預約', () => {
     })
     expect(wrapper.find('[data-testid="modal"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="empty"]').exists()).toBe(true)
+  })
+
+  it('過了報到截止、還沒被釋放的預約，取消按鈕停用且不能送出', async () => {
+    // 開始後 20 分鐘，超過報到截止的 15 分鐘
+    serve([item('b1', 'other', 'confirmed', -20 * 60_000)])
+    const wrapper = await mountPage('admin')
+    const button = wrapper.find('[data-testid="admin-cancel"]')
+    expect((button.element as HTMLButtonElement).disabled).toBe(true)
+    await button.trigger('click')
+    expect(wrapper.find('[data-testid="modal"]').exists()).toBe(false)
+    expect(post).not.toHaveBeenCalled()
   })
 })

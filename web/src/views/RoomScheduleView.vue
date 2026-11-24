@@ -38,18 +38,21 @@ const schedule = useAsync(async () => {
 
 type ScheduleItem = components['schemas']['GetRoomScheduleScheduleItem']
 
-// 管理員可以取消別人的有效預約；自己的預約到「我的預約」處理
+// 管理員可以取消別人的已預約。過了報到截止、排程還沒釋放的那段時間，按鈕留著但停用，不再打後端
 const now = ref(new Date())
-function adminCanCancel(item: ScheduleItem): boolean {
+function showAdminCancel(item: ScheduleItem): boolean {
+  return session.me?.role === 'admin' && item.organizer.id !== session.me.id && item.status === 'confirmed'
+}
+function cancelDisabled(item: ScheduleItem): boolean {
   const rules = schedule.data.value?.rules
-  return (
-    session.me?.role === 'admin' &&
-    !!rules &&
-    item.organizer.id !== session.me.id &&
-    canCancel({ status: item.status, start: item.period.start }, rules, now.value)
-  )
+  return !rules || !canCancel({ status: item.status, start: item.period.start }, rules, now.value)
 }
 const cancelling = ref<ScheduleItem | null>(null)
+
+function cancelDone() {
+  cancelling.value = null
+  void schedule.run()
+}
 
 // 日期改了就重新載入，並把日期寫回網址，重新整理或分享連結都不會掉
 watch(
@@ -92,9 +95,11 @@ watch(
           <div>{{ item.subject }}</div>
           <div class="text-body-secondary small">預約人：{{ item.organizer.displayName }}</div>
           <button
-            v-if="adminCanCancel(item)"
+            v-if="showAdminCancel(item)"
             type="button"
             class="btn btn-outline-danger btn-sm mt-2"
+            :disabled="cancelDisabled(item)"
+            :title="cancelDisabled(item) ? '已過報到截止，預約即將被釋放' : undefined"
             data-testid="admin-cancel"
             @click="cancelling = item"
           >
@@ -110,7 +115,7 @@ watch(
       :subject="cancelling.subject"
       reason-required
       @close="cancelling = null"
-      @done="((cancelling = null), schedule.run())"
+      @done="cancelDone"
       @failed="schedule.run()"
     />
   </AppLayout>

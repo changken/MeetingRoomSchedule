@@ -84,6 +84,7 @@ describe('會議室維護頁', () => {
     post.mockResolvedValue({ error: { detail: '名稱已存在' }, response: { ok: false, status: 409 } })
     const wrapper = await mountPage()
     await wrapper.find('[data-testid="create-room"]').trigger('click')
+    await wrapper.find('[data-testid="room-capacity"]').setValue('6')
     await wrapper.find('[data-testid="form-submit"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-testid="form-error"]').text()).toBe('名稱已存在')
@@ -117,5 +118,14 @@ describe('會議室維護頁', () => {
     await wrapper.findAll('[data-testid="toggle-active"]')[1].trigger('click')
     await flushPromises()
     expect(post).toHaveBeenCalledWith('/rooms/{id}/activate', { params: { path: { id: 'r2' } } })
+  })
+
+  it('容量留空時不能送出', async () => {
+    const wrapper = await mountPage()
+    await wrapper.find('[data-testid="create-room"]').trigger('click')
+    await wrapper.find('[data-testid="room-name"]').setValue('新會議室')
+    expect((wrapper.find('[data-testid="form-submit"]').element as HTMLButtonElement).disabled).toBe(true)
+    await wrapper.find('[data-testid="form-submit"]').trigger('click')
+    expect(post).not.toHaveBeenCalled()
   })
 })

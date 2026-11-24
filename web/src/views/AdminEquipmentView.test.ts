@@ -70,8 +70,17 @@ describe('設備維護頁', () => {
     del.mockResolvedValue({ error: { detail: '設備還有會議室在使用' }, response: { ok: false, status: 409 } })
     const wrapper = await mountPage()
     await wrapper.find('[data-testid="delete"]').trigger('click')
+    await wrapper.find('[data-testid="delete-confirm"]').trigger('click')
     await flushPromises()
     expect(del).toHaveBeenCalledWith('/equipment/{id}', { params: { path: { id: 'e1' } } })
     expect(wrapper.find('[data-testid="action-error"]').text()).toBe('設備還有會議室在使用')
+  })
+
+  it('刪除前要先確認，按不刪除就不會呼叫後端', async () => {
+    const wrapper = await mountPage()
+    await wrapper.find('[data-testid="delete"]').trigger('click')
+    expect(wrapper.find('[data-testid="modal"]').text()).toContain('投影機')
+    await wrapper.find('[data-testid="modal-close"]').trigger('click')
+    expect(del).not.toHaveBeenCalled()
   })
 })

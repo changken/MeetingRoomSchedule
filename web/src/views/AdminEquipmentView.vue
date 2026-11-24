@@ -16,7 +16,11 @@ const list = useAsync(() => unwrap(api.GET('/equipment')))
 const actionError = ref<string | null>(null)
 const busyId = ref<string | null>(null)
 
+// 刪除前先確認，避免誤刪
+const deleting = ref<Equipment | null>(null)
+
 async function remove(e: Equipment) {
+  deleting.value = null
   busyId.value = e.id
   actionError.value = null
   try {
@@ -89,11 +93,19 @@ onMounted(list.run)
           </div>
           <div class="d-flex gap-1">
             <button type="button" class="btn btn-outline-primary btn-sm" data-testid="edit" @click="openForm(e)">修改</button>
-            <button type="button" class="btn btn-outline-danger btn-sm" :disabled="busyId === e.id" data-testid="delete" @click="remove(e)">刪除</button>
+            <button type="button" class="btn btn-outline-danger btn-sm" :disabled="busyId === e.id" data-testid="delete" @click="deleting = e">刪除</button>
           </div>
         </li>
       </ul>
     </AsyncState>
+
+    <Modal v-if="deleting" title="刪除設備" @close="deleting = null">
+      <p class="mb-0">確定要刪除「{{ deleting.name }}」嗎？</p>
+      <template #footer>
+        <button type="button" class="btn btn-secondary" @click="deleting = null">不刪除</button>
+        <button type="button" class="btn btn-danger" data-testid="delete-confirm" @click="remove(deleting)">確定刪除</button>
+      </template>
+    </Modal>
 
     <Modal v-if="formOpen" :title="editing ? '修改設備' : '新增設備'" @close="formOpen = false">
       <label class="form-label w-100">

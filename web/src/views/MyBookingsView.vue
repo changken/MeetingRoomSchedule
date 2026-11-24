@@ -65,7 +65,8 @@ async function checkIn(b: MyBooking) {
 
 const cancelling = ref<MyBooking | null>(null)
 
-function cancelSettled() {
+function cancelDone() {
+  cancelling.value = null
   void list.run()
 }
 
@@ -154,8 +155,8 @@ onMounted(list.run)
       :booking-id="cancelling.id"
       :subject="cancelling.subject"
       @close="cancelling = null"
-      @done="((cancelling = null), cancelSettled())"
-      @failed="cancelSettled"
+      @done="cancelDone"
+      @failed="list.run"
     />
   </AppLayout>
 </template>

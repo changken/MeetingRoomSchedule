@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { api } from '../api/client'
 import type { components } from '../api/schema'
 import { unwrap } from '../api/unwrap'
@@ -44,6 +44,8 @@ const name = ref('')
 const capacity = ref<number | null>(null)
 const formError = ref<string | null>(null)
 const formBusy = ref(false)
+// 容量要是正整數；留空時不送出，避免送 0 給後端
+const capacityInvalid = computed(() => !Number.isInteger(capacity.value) || (capacity.value ?? 0) < 1)
 
 function openForm(room: Room | null) {
   editing.value = room
@@ -163,7 +165,7 @@ onMounted(list.run)
       <div v-if="formError" class="alert alert-danger mt-3 mb-0" role="alert" data-testid="form-error">{{ formError }}</div>
       <template #footer>
         <button type="button" class="btn btn-secondary" @click="formOpen = false">取消</button>
-        <button type="button" class="btn btn-primary" :disabled="formBusy" data-testid="form-submit" @click="submitForm">儲存</button>
+        <button type="button" class="btn btn-primary" :disabled="formBusy || capacityInvalid" data-testid="form-submit" @click="submitForm">儲存</button>
       </template>
     </Modal>
 

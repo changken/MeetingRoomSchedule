@@ -1,83 +1,15 @@
-# CLAUDE.md
-
-Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
-
-**Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
-
-## 1. Think Before Coding
-
-**Don't assume. Don't hide confusion. Surface tradeoffs.**
-
-Before implementing:
-- State your assumptions explicitly. If uncertain, ask.
-- If multiple interpretations exist, present them - don't pick silently.
-- If a simpler approach exists, say so. Push back when warranted.
-- If something is unclear, stop. Name what's confusing. Ask.
-
-## 2. Simplicity First
-
-**Minimum code that solves the problem. Nothing speculative.**
-
-- No features beyond what was asked.
-- No abstractions for single-use code.
-- No "flexibility" or "configurability" that wasn't requested.
-- No error handling for impossible scenarios.
-- If you write 200 lines and it could be 50, rewrite it.
-
-Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
-
-## 3. Surgical Changes
-
-**Touch only what you must. Clean up only your own mess.**
-
-When editing existing code:
-- Don't "improve" adjacent code, comments, or formatting.
-- Don't refactor things that aren't broken.
-- Match existing style, even if you'd do it differently.
-- If you notice unrelated dead code, mention it - don't delete it.
-
-When your changes create orphans:
-- Remove imports/variables/functions that YOUR changes made unused.
-- Don't remove pre-existing dead code unless asked.
-
-The test: Every changed line should trace directly to the user's request.
-
-## 4. Goal-Driven Execution
-
-**Define success criteria. Loop until verified.**
-
-Transform tasks into verifiable goals:
-- "Add validation" → "Write tests for invalid inputs, then make them pass"
-- "Fix the bug" → "Write a test that reproduces it, then make it pass"
-- "Refactor X" → "Ensure tests pass before and after"
-
-For multi-step tasks, state a brief plan:
-```
-1. [Step] → verify: [check]
-2. [Step] → verify: [check]
-3. [Step] → verify: [check]
-```
-
-Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
-
----
-
-**These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
-
----
-## 5. Response In Chinese, Write Code leave some comment in Chinese if necessary
-
-## 6. This Project is ASP.NET 10 WebAPI + Vertical Slice Architecture Template
-
----
-
 # 會議室預約系統（MeetingRoomSchedule）
 
 讓內部員工預約單一據點的會議室，系統負責防止時段重疊，並在沒人報到時把會議室釋放出來。作品集專案，MVP 會部署成公開 demo：API 加上 `web/` 的 Vue 前端。前端涵蓋一般 Employee 的流程，以及 Admin 的 Room 和 Equipment 維護；demo 的 Admin 帳號是公開的（ADR 0004 補充）。
 
+## 通用守則
+
+- 用中文回應；程式碼必要時加中文註解
+- 只改任務需要的地方，不順手改相鄰程式碼；看到無關的死碼只提醒，不要刪
+
 ## 現況
 
-模板範例和內建的 JWT／refresh 已清除；Walking skeleton、Room Catalog、Booking 的建立、查詢、取消、改期、報到與未報到釋放，以及停用和重新啟用 Room，都已合併進 main。前端見 `web/`，進度在 issue #67。碰到跟模板留下的寫法不一致的地方，以這一節和 ADR 為準。
+這個專案是 ASP.NET 10 WebAPI + Vertical Slice Architecture 模板。模板範例和內建的 JWT／refresh 已清除；後端核心功能（Room Catalog、Booking 建立／查詢／取消／改期／報到／未報到釋放、停用／啟用 Room）與前端 MVP（Employee 預約流程、Admin 維護頁、ESLint 護欄）皆已合併進 main，正式 Demo 部署於 Cloudflare Workers + Azure Container Apps + Supabase。碰到跟模板留下的寫法不一致的地方，以這一節和 ADR 為準。
 
 ## 先讀這些
 
@@ -93,8 +25,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 - **人主導**：Booking 的寫入路徑，也就是建立、取消、改期、報到、未報到釋放（`Features/Bookings/`）。AI 在這裡只寫測試骨架、列邊界案例、找反例、做 review；只有任務明確要求時才寫實作
 - **AI 產生**：Booking 的查詢（找空房、Room Schedule、我的預約）、Room Catalog CRUD、Identity 整合、Demo Operations、seed、文件草稿、整個 `web/`（包含呼叫 Booking 寫入端點的畫面）
-- 前端不含規則邏輯：規則參數和報到時窗由後端提供。規則相關的呈現方式（例如 409 要顯示什麼）由人決定，並由人實際操作驗證
-- 前端的畫面語言、時間顯示和其他前端專屬規則見 `web/AGENTS.md`
+- 前端專屬規則（含「前端不含規則邏輯」「409 的呈現由人決定」）見 `web/AGENTS.md`
 - 規則語意不確定時，停下來問，不要猜
 
 ## Core 不變條件
@@ -116,7 +47,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 ## 測試
 
-- WSL 跑測試的指令與注意事項見 `docs/agents/testing.md`
+- 跑測試的指令與注意事項（Docker 用 kiri）見 `docs/agents/testing.md`
 - 單元測試用 EF InMemory，不會執行 exclusion constraint 和列鎖。所以重疊、併發、狀態轉換互斥的規則，一律寫成整合測試（Testcontainers）
 - 整合測試自己簽 JWT、覆寫 JwtBearer 的驗證設定，不連 Supabase；Testcontainers 用的 PostgreSQL 主版本要跟 Supabase 專案一致
 - 測試方法名稱用中文描述行為，例如 `時段相接不算重疊`

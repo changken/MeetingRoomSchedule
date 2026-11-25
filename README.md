@@ -4,6 +4,8 @@
 
 本專案以 **ASP.NET Core 10 + Vertical Slice Architecture + 務實 DDD** 建構後端，搭配 **Vue 3 + TypeScript（OpenAPI 契約驅動）** 前端與 **Testcontainers 真實 PostgreSQL 整合測試**，展示從領域建模、資料一致性設計到雲端部署與工程護欄（Guardrails）的完整實踐。
 
+後端以 Milan Jovanović 的 [Vertical Slice Architecture Template](https://milanjovanovic.tech/templates/vertical-slice-architecture) 為起點，模板範例與內建的 JWT／refresh 已移除，改用 Supabase Auth（授權範圍見 [License](#license)）。
+
 - 🔗 **Live Demo（前端）**：[https://meeting-room-web.pp24513.workers.dev](https://meeting-room-web.pp24513.workers.dev)
   - 登入頁提供 **Employee** 與 **Admin** 的 Demo 一鍵登入，可直接體驗預約、時段衝突（409）、改期、取消、報到與會議室／設備維護。
   - *註：後端為節省成本開啟 Scale-to-Zero，首次喚醒 API 約需 3–8 秒。*
@@ -152,3 +154,10 @@ pnpm dev
 - **架構決策（ADRs）**：[docs/adr/](docs/adr/)（0001 Exclusion Constraint ～ 0006 OpenAPI Schema ID）
 - **技術研究**（調研底稿；已定案的部分收斂至上方取捨表與 ADR，E2E 那份仍有待決定的問題）：[取消／改期併發分析](docs/research/cancel-reschedule-concurrency.md) · [部署平台比較](docs/research/deployment-platforms.md) · [E2E 與 Browser Agent 評估](docs/research/e2e-and-browser-agent.md)
 
+---
+
+## License
+
+本專案自己撰寫的部分以 [MIT License](LICENSE) 授權。
+
+專案的起始骨架取自 Milan Jovanović 的 [Vertical Slice Architecture Template](https://milanjovanovic.tech/templates/vertical-slice-architecture)（官網免費索取，以 email 寄送，未附授權條款）。由該模板衍生、仍保留原樣的程式碼與文件，著作權歸原作者所有，不在 MIT 授權範圍內。

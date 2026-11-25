@@ -123,7 +123,7 @@
 ### 需要使用者決定
 
 1. 冒煙的 pass／fail 由誰判：人看截圖，還是加一個確定性檢查（呼叫 API 確認）？
-2. 觸發點：本專案用 Argo CD gitops，前端在 Cloudflare Workers Builds，GitHub 不會自動收到 `deployment_status`。可選 `workflow_dispatch`、`schedule`，或讓 Argo CD 打 `repository_dispatch`。Argo CD 能否這樣設，**本次未查，未驗證**。
+2. 觸發點：正式 Demo 的 API 由 CI 的 `deploy-azure` job 部署到 Azure Container Apps，前端在 Cloudflare Workers Builds，GitHub 不會自動收到 `deployment_status`。可選 `workflow_dispatch`、`schedule`，或接在 `deploy-azure` 之後跑（但前端由 Workers Builds 另外部署，兩邊不保證同時到位）。（撰寫時假設正式環境是 Argo CD gitops，這點已過時。）
 3. 中途失敗留下的預約會占著明天的 Room 到 10:15，可不可接受；或改成從「現在後的空檔」選時段（但 `web-testing.md` 要求不吃預設值）。
 4. 用 API key 還是 `CLAUDE_CODE_OAUTH_TOKEN`：Action 文件說後者綁個人訂閱；每月預算上限多少。
 5. 時區：GitHub runner 是 UTC，開放時間用 Asia/Taipei 判斷；UTC 16:00 到 24:00 之間「明天」在兩邊不是同一天。headless 瀏覽器要不要設 `timezoneId`、Playwright MCP 能不能設，**本次未查**。prompt 最好直接給日期字串。

@@ -25,9 +25,9 @@ builder.Services.AddObservability(builder.Configuration, builder.Environment.App
 
 builder.Services.AddRateLimitingInternal(builder.Configuration);
 
-// 部署在反向代理後面（如 Azure Container Apps Ingress）：連線 IP 為代理內網位址，要從 X-Forwarded-For 還原訪客 IP，rate limit 才不會全部共用一個額度。
-// 容器不直接對外開放埠、僅由平台 Ingress 轉發，所以信任轉發標頭；ForwardLimit=1 只取最近一層代理寫入的值。
-// 也要還原 X-Forwarded-Proto：確保外部 HTTPS 協定資訊正確傳遞至應用層。
+// 部署在反向代理後面（Azure Container Apps 的 Ingress，或 k3s 前面的 cloudflared）：連線 IP 是代理的內網位址，要從 X-Forwarded-For 還原訪客 IP，rate limit 才不會全部共用一個額度。
+// 容器不直接對外開放埠、只有代理連得到，所以信任任何來源的轉發標頭；ForwardLimit=1 只取最近一層代理寫入的值。
+// 也要還原 X-Forwarded-Proto：訪客走 HTTPS、代理到容器是 HTTP，不還原的話 OpenAPI 的 server 網址會是 http，Scalar 的請求會被瀏覽器當成 mixed content 擋掉。
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;

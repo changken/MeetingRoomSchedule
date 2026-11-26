@@ -162,3 +162,5 @@ pnpm dev
 本專案自己撰寫的部分以 [MIT License](LICENSE) 授權。
 
 專案的起始骨架取自 Milan Jovanović 的 [Vertical Slice Architecture Template](https://milanjovanovic.tech/templates/vertical-slice-architecture)（官網免費索取，以 email 寄送，未附授權條款）。由該模板衍生、仍保留原樣的程式碼與文件，著作權歸原作者所有，不在 MIT 授權範圍內。
+
+`docs/agents/domain.md` 和 `docs/agents/triage-labels.md` 由 [mattpocock/skills](https://github.com/mattpocock/skills) 的 setup skill 範本產生，依其 MIT 授權使用，版權歸 Matt Pocock。

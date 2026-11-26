@@ -28,3 +28,8 @@ Template remain the property of their original author and are not licensed under
 the terms above. The template is available free of charge at
 https://milanjovanovic.tech/templates/vertical-slice-architecture and was
 distributed without an explicit license.
+
+docs/agents/domain.md and docs/agents/triage-labels.md are derived from the
+templates of the setup-matt-pocock-skills skill in
+https://github.com/mattpocock/skills, Copyright (c) 2026 Matt Pocock, used under
+the MIT License.

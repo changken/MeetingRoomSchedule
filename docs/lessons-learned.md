@@ -107,6 +107,28 @@ Browser agent 不打算當必過檢查，原因是成本、結果不穩定，以
 
 語法和函式庫用法常常變動，查得到也問得到；判斷對錯需要的學科知識，只能自己補。
 
+### 9. 文件依用途分層，每層只有一個權威來源
+
+文件不是越多越好，而是每份都要回答一個不同的問題：
+
+| 層 | 文件 | 回答什麼 | 壽命 |
+|---|---|---|---|
+| 情境 | `docs/domain/stories.md` | 誰、怎麼完成一件事 | 長期 |
+| 詞彙 | `GLOSSARY.md` | 程式和文件用哪個詞 | 長期 |
+| 規則 | `docs/domain/examples.md` 加整合測試 | 規則是什麼（權威來源） | 長期 |
+| 決策 | `docs/adr/` | 為什麼這樣做 | 長期，只新增不改寫 |
+| 工作 | spec、ticket（GitHub Issues） | 這次要做什麼 | 用完就封存，是鷹架 |
+| 證據 | PR | 做了什麼、怎麼驗證 | 留在歷史裡 |
+| 給 agent | `AGENTS.md`、`docs/agents/` | 先讀什麼、怎麼做 | 長期，保持精簡 |
+| 給人 | `README.md`、這份文件 | 故事與取捨 | 長期 |
+
+兩個重點：
+
+- **同一件事只寫在一層**，其他層用連結指過去。README 和 `AGENTS.md` 各寫一次同樣的事實，改了一邊，另一邊就過時；這次 README 寫錯的幾處就是這樣來的。
+- **分清楚長期文件和鷹架**。spec 和 ticket 用完就封存，留下來的是規則、決策和測試。
+
+這不是哪一個框架的固定做法，而是 spec-driven development 和 agent 上下文管理的社群實務；做法相近的公開例子見參考資料。
+
 ## 程式碼踩雷
 
 「現在怎麼防」一欄：✅ 有確定性檢查擋住；⚠️ 只寫在文件裡；❌ 還沒擋。
@@ -138,3 +160,8 @@ Browser agent 不打算當必過檢查，原因是成本、結果不穩定，以
   - 第 6 條前端 ESLint 護欄、CI 的 lint 和 `pr-base` 檢查的出處：用確定性檢查取代寫給 agent 的說明
   - 也對應第 2 條：AI 會放大 codebase 現有的寫法
   - 中文整理：Agent 煉金術士，〈SpaceX 主任工程師教你：讓 AI 少寫垃圾〉：<https://www.youtube.com/watch?v=OPAdcgNb4ts>
+
+第 9 條的文件分層沒有單一出處，以下是做法相近的公開例子：
+
+- [Percona-Lab/pmm-specs](https://github.com/Percona-Lab/pmm-specs) 的 `AGENTS.md`：每個 ticket 一個資料夾放 spec 和 ADR，spec 先經過 PR review 才開始實作，已接受的 ADR 不改寫，改用新的 ADR 取代
+- [yibie/SPEC-AGENTS.md](https://github.com/yibie/SPEC-AGENTS.md)：把穩定的專案知識、會變動的任務狀態和 `docs/adr/` 分開，`AGENTS.md` 只當入口

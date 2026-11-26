@@ -63,13 +63,13 @@ flowchart LR
 
 ## 踩坑與工程取捨（Lessons Learned）
 
-| 主題 | 踩到的坑 / 痛點 | 最後的收斂與護欄 |
-|---|---|---|
-| **OpenAPI 契約落差** | VSA 嵌套 DTO（如 `CreateRoom.Endpoint.Request`）導致多個 slice 在 OpenAPI Schema 撞名；端點未明確宣告回應型別也造成前端處理 `204 No Content` 踩雷 | 實作自訂 `CreateSchemaReferenceId`（[ADR-0006](docs/adr/0006-openapi-schema-reference-ids-for-nested-slices.md)），有回應內容的端點明確宣告 `.Produces<T>()`，讓前端生成的型別成為單一事實來源 |
-| **基建過度擴張** | 初期自建 k3s + Argo CD GitOps，結果花太多時間在叢集與網路排錯，偏離專案核心 | 凍結新基建，正式 Demo 改走 `CF Workers + Azure Container Apps + Supabase`，並將經驗整理為架構取捨 |
-| **AI Agentic SDLC 的邊界** | 用過 Spec 與 Code 混在同個 context 的工具容易塞爆視窗；改用可自由調度的 SDLC Skill 並將 Spec／Ticket 放進 GitHub Issues 後流暢許多，但發現 Skill 只能顧流程，顧不了軟體架構分層與 Infra 選型 | 建立鐵律：**不在 Feature Spec／Ticket 實作中途穿插改架構或擴張基建**；人主導核心寫入規則與架構決策，AI 在明確護欄內產出周邊功能與前端 |
-| **Git Workflow 與 PR 粒度** | 多個 Session／Subagent 並行或使用 Stacked PR 時，容易發生 PR 誤合併到非 `main` 分支或單一 PR 過大難以 review | 統一採單一可部署 `main` 的 GitHub Flow、一份 spec 一個 PR（PR 內多個 commit），並在 CI 加入 `pr-base` 檢查直接擋掉非 `main` base |
-| **前後端架構與測試策略差異** | 後端 VSA（純 I/O 契約）適合 Testcontainers TDD；但前端偏向 UI/UX 互動與跨頁狀態，硬套 FSD 或逐畫面 TDD 反而改動過多檔案；另評估過以 LLM Browser Agent 做部署後冒煙 | 前端採 Vue 3 標準分層且嚴格**不含業務規則**（規則全由後端整合測試保證）；前端測試分層為 Vitest 單元／元件保底、Playwright E2E 保留核心主流程（v0.2），Browser Agent 因成本、flakiness 與 prompt injection 風險（[e2e-and-browser-agent.md](docs/research/e2e-and-browser-agent.md)）定位為探索／冒煙輔助，不進必過 CI |
+完整的心得與程式碼踩雷，包括每個雷的證據（commit、ADR）和現在用什麼擋住它，見 **[docs/lessons-learned.md](docs/lessons-learned.md)**。重點：
+
+- **力氣花在 core domain**：Booking 的寫入路徑由人主導，Room Catalog 的 CRUD 交給 AI，身分驗證直接用 Supabase Auth
+- **Spec 是鷹架，用 TDD 推進**：PR 粒度從「一個 PR 包兩份 spec」收斂到「一份 spec 一個 PR」
+- **不過度擴張基礎設施**：從自建 k3s 加 GitOps 收斂到 Managed Services；spec 實作到一半不改架構、不擴張基建
+- **能寫成確定性檢查的，就不只寫成文件**：架構測試、ESLint、CI 的 `pr-base`
+- **前端做到夠用就好**：重心在後端和 AI agent 協作；前端不含業務規則，測試以單元和元件互動為主，E2E 和 browser agent 冒煙還在規劃
 
 ---
 
@@ -151,6 +151,7 @@ pnpm dev
 ## 文件導覽
 
 - **領域建模**：[GLOSSARY.md](GLOSSARY.md) · [業務規則範例](docs/domain/examples.md) · [使用者故事](docs/domain/stories.md) · [Context Map](docs/domain/context-map.md) · [ERD](docs/domain/erd.md)
+- **踩雷與心得**：[docs/lessons-learned.md](docs/lessons-learned.md)
 - **架構決策（ADRs）**：[docs/adr/](docs/adr/)（0001 Exclusion Constraint ～ 0006 OpenAPI Schema ID）
 - **技術研究**（調研底稿；已定案的部分收斂至上方取捨表與 ADR，E2E 那份仍有待決定的問題）：[取消／改期併發分析](docs/research/cancel-reschedule-concurrency.md) · [部署平台比較](docs/research/deployment-platforms.md) · [E2E 與 Browser Agent 評估](docs/research/e2e-and-browser-agent.md)
 

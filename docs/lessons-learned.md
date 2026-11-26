@@ -22,7 +22,7 @@
 
 AI 會模仿 codebase 現有的寫法。起點是空的，它就會每次用不同的方式寫；起點有明確的結構，它就會照著那個結構寫。
 
-這個專案從 Vertical Slice Architecture 模板起步，一個 use case 一個檔，偏離模板的地方用 ADR 記錄。我用的 agent skill 能管好開發流程（spec、ticket、TDD），但管不了架構分層；架構要自己先定。
+這個專案從 Vertical Slice Architecture 模板起步，一個 use case 一個檔，偏離模板的地方用 ADR 記錄。我用的是 Matt Pocock 的 agent skill（見參考資料），它能管好開發流程（grill、spec、ticket、TDD），但管不了架構分層；架構要自己先定。
 
 起點也要維護。模板附的 agent skill 一直沒更新，裡面還是模板的命名和路徑，agent 照著做就會寫錯，後來整批刪掉。過時的指引比沒有指引更糟。
 
@@ -149,8 +149,10 @@ Browser agent 不打算當必過檢查，原因是成本、結果不穩定，以
 
 ## 參考資料
 
-有些做法是從下面的資料學來的：`stories.md` 來自 Domain Storytelling，「Spec 是鷹架」來自陳宜昌的分享，前端的 ESLint 護欄、CI 的 lint 和 `pr-base` 檢查是看了 Grokbot 團隊的分享才加的。其他心得是做專案時摸索出來的，事後看到這兩場分享，講法大致相同，一併列出對照：
+有些做法是從下面的資料學來的：開發流程用的是 Matt Pocock 的 agent skill，`stories.md` 來自 Domain Storytelling，「Spec 是鷹架」來自陳宜昌的分享，前端的 ESLint 護欄、CI 的 lint 和 `pr-base` 檢查是看了 Grokbot 團隊的分享才加的。其他心得是做專案時摸索出來的，事後看到這兩場分享，講法大致相同，一併列出對照：
 
+- Matt Pocock，[mattpocock/skills](https://github.com/mattpocock/skills)（MIT）
+  - 第 2、4 條的開發流程：grill、寫 spec、拆 ticket、TDD，以及詞彙表和 ADR 的維護方式
 - Stefan Hofer、Henning Schwentner，《Domain Storytelling: A Collaborative, Visual, and Agile Way to Build Domain-Driven Software》，Addison-Wesley，2021；方法介紹：<https://domainstorytelling.org/>
   - 第 4 條 `stories.md` 的做法出處
 - 陳宜昌（YC），〈AI Coding 新時代的團隊開發：從一個人用 AI 到 AI Native 公司〉，HWDC 2026 Keynote，YouTube 頻道「YC不只加速器」：<https://www.youtube.com/watch?v=-B9WLMJAiZM>

@@ -36,8 +36,10 @@ AI 會模仿 codebase 現有的寫法。起點是空的，它就會每次用不�
 
 流程是：`stories.md` 寫使用情境 → `examples.md` 定規則範例 → spec → 先寫會失敗的整合測試 → 實作。
 
+`stories.md` 是看了 Domain Storytelling（領域故事化）之後才開始試的：定規則之前，先把員工和管理員怎麼完成一件事講成故事，規則範例再從故事裡找出來。
+
 - Spec 太大會塞爆 context，要拆小。一開始用的工具把 spec 和程式碼放在同一個 context，很快就塞爆；後來把 spec 和 ticket 放進 GitHub Issues，用 skill 在需要時才讀進來，順暢很多。
-- Spec 用完就封存。規則的權威來源是 `examples.md` 和對應的整合測試，不是 spec：每個規則範例都有一個整合測試，實作改了，測試會說話；spec 不會。
+- Spec 用完就封存。「Spec 是鷹架」這個說法來自陳宜昌的分享（見參考資料）。規則的權威來源是 `examples.md` 和對應的整合測試，不是 spec：每個規則範例都有一個整合測試，實作改了，測試會說話；spec 不會。
 
 粒度是試過兩個極端才收斂的。這個專案到目前為止有 11 份 spec、46 張 ticket、33 個合併的 PR：
 
@@ -67,6 +69,8 @@ Ticket 不要拆太細：拆太細，agent 會把 token 花在更新 issue、改
 ### 6. 能寫成確定性檢查的，就不要只寫成文件
 
 寫給 agent 的規則就像貼在牆上的紙條，忙起來就會被忽略；lint、測試和 CI 才會每次都擋。
+
+後端禁止直接讀系統時鐘的架構測試是一開始就有的；前端的 ESLint 護欄、CI 的 lint 步驟和 `pr-base` 檢查，則是看了 Grokbot 團隊的分享（見參考資料）之後才補上：把原本只寫在 `web/AGENTS.md` 和 `issue-tracker.md` 的規則，改成會擋的檢查。疊 PR 的事故（#87）在那之前就發生過，當時只寫成文件。
 
 這個專案已經做成檢查的：
 
@@ -120,3 +124,17 @@ Browser agent 不打算當必過檢查，原因是成本、結果不穩定，以
 | 限流排在驗證之後，沒帶 token 的請求不計入額度 | `cf36435` | ✅ `ClientIpRateLimitTests` 的 `沒帶token的請求也計入額度` |
 | 同一個功能的 PR 疊在另一個 PR 上，下層先合併，上層的內容就沒有進 main | #87 的 base 是 `fix/web-review-followups`，同樣的內容後來重開成 #89 | ✅ CI 的 `pr-base` 擋掉 base 不是 `main` 的 PR |
 | AI 寫的文件跟事實不符：README 寫錯斷言庫、把「部分端點」寫成「強制」、把仍在跑的 k3s 寫成已收斂 | `docs/readme-and-license` 分支 | ❌ 靠 review 抓到；之後考慮在 CI 檢查文件連結和指令 |
+
+## 參考資料
+
+有些做法是從下面的資料學來的：`stories.md` 來自 Domain Storytelling，「Spec 是鷹架」來自陳宜昌的分享，前端的 ESLint 護欄、CI 的 lint 和 `pr-base` 檢查是看了 Grokbot 團隊的分享才加的。其他心得是做專案時摸索出來的，事後看到這兩場分享，講法大致相同，一併列出對照：
+
+- Stefan Hofer、Henning Schwentner，《Domain Storytelling: A Collaborative, Visual, and Agile Way to Build Domain-Driven Software》，Addison-Wesley，2021；方法介紹：<https://domainstorytelling.org/>
+  - 第 4 條 `stories.md` 的做法出處
+- 陳宜昌（YC），〈AI Coding 新時代的團隊開發：從一個人用 AI 到 AI Native 公司〉，HWDC 2026 Keynote，YouTube 頻道「YC不只加速器」：<https://www.youtube.com/watch?v=-B9WLMJAiZM>
+  - 第 4 條「Spec 是鷹架」的概念出處
+  - 也對應第 1、8 條：用詞彙表和 ADR 引導 agent、人負責決策與驗證
+- SpaceXSI 的 Grokbot 團隊分享，收錄於 AI Engineer 的直播〈AIE CODE: Google DeepMind, Anthropic, SpaceXSI, TypeSafe, Lovable, Ramp, etc〉，1:00:00～1:18:40：<https://www.youtube.com/watch?v=ZZ19zhYnDKY&t=3600s>
+  - 第 6 條前端 ESLint 護欄、CI 的 lint 和 `pr-base` 檢查的出處：用確定性檢查取代寫給 agent 的說明
+  - 也對應第 2 條：AI 會放大 codebase 現有的寫法
+  - 中文整理：Agent 煉金術士，〈SpaceX 主任工程師教你：讓 AI 少寫垃圾〉：<https://www.youtube.com/watch?v=OPAdcgNb4ts>

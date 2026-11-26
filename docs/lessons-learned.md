@@ -140,7 +140,7 @@ Browser agent 不打算當必過檢查，原因是成本、結果不穩定，以
 | 停用 Room 的查詢 EF 翻譯不了，InMemory 的單元測試卻測不出來 | `0bff060` | ✅ 整合測試有涵蓋；⚠️ 「查詢的寫法也要有整合測試」還沒寫成規則 |
 | 模板的冪等對重試回 409，用戶端分不出是「已經成功」還是「時段被搶走」 | [ADR 0005](adr/0005-idempotency-replay-for-create-booking.md) | ✅ 冪等鍵存在 DB、跟建立預約在同一個交易，重試回傳原本那一筆 |
 | VSA 的嵌套 DTO 在 OpenAPI 全部撞成 `Request`、`Response` | [ADR 0006](adr/0006-openapi-schema-reference-ids-for-nested-slices.md) | ✅ 自訂 `CreateSchemaReferenceId` |
-| 端點沒宣告回應型別，前端產生的型別缺了；204 之類沒有 body 的成功回應被當成失敗 | `db4631c`、`26516c8` | ⚠️ 前端的 `unwrap` 已修；後端「每個端點都要宣告 `.Produces<T>()`」還沒有架構測試 |
+| 端點沒宣告回應型別，前端產生的型別缺了；204 之類沒有 body 的成功回應被當成失敗 | `db4631c`、`26516c8` | ⚠️ 前端的 `unwrap` 已修；前端用到的查詢端點和建立預約由 `OpenApiResponseSchemaTests` 驗回應結構，但「每個端點都要宣告 `.Produces<T>()`」還沒有涵蓋所有端點的架構測試 |
 | 在代理後面，所有訪客的連線 IP 都是代理的位址，共用同一個限流額度 | `fb1a8c8` | ✅ 還原 `X-Forwarded-For`；`ClientIpRateLimitTests` |
 | 在代理後面，應用程式以為請求是 HTTP，Scalar 被瀏覽器當成 mixed content 擋掉 | `6423c06` | ✅ 還原 `X-Forwarded-Proto`；`OpenApiServerUrlTests` |
 | 限流排在驗證之後，沒帶 token 的請求不計入額度 | `cf36435` | ✅ `ClientIpRateLimitTests` 的 `沒帶token的請求也計入額度` |

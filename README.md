@@ -8,7 +8,7 @@
 
 - 🔗 **Live Demo（前端）**：[https://meeting-room-web.pp24513.workers.dev](https://meeting-room-web.pp24513.workers.dev)
   - 登入頁提供 **Employee** 與 **Admin** 的 Demo 一鍵登入，可直接體驗預約、時段衝突（409）、改期、取消、報到與會議室／設備維護。
-  - *註：後端為節省成本開啟 Scale-to-Zero，首次喚醒 API 約需 3–8 秒。*
+  - *註：後端常駐 1 個 replica，讓未報到釋放每分鐘執行，也讓 Supabase 免費方案不會因閒置而暫停。*
   - *註：正式環境依最小暴露原則預設關閉 OpenAPI／Scalar 端點；本機執行 `dotnet run` 即可開啟 `/scalar` 互動檢視完整規格。*
 
 ---
@@ -19,7 +19,7 @@
 
 ```mermaid
 flowchart LR
-    User["使用者瀏覽器"] --> CF["Cloudflare Workers<br/>(Vue 3 + TypeScript SPA)"]
+    Visitor["使用者瀏覽器"] --> CF["Cloudflare Workers<br/>(Vue 3 + TypeScript SPA)"]
     CF -->|"HTTPS + Bearer JWT<br/>(CORS 白名單)"| ACA["Azure Container Apps<br/>(ASP.NET Core 10 VSA API)"]
     CF -->|"登入取得 JWT"| SupaAuth["Supabase Auth<br/>(OIDC / JWKS)"]
     ACA -->|"OIDC 公鑰驗證"| SupaAuth
@@ -32,7 +32,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    User["使用者"] --> CFTunnel["Cloudflare Tunnel<br/>(cloudflared)"]
+    Visitor["使用者"] --> CFTunnel["Cloudflare Tunnel<br/>(cloudflared)"]
     CFTunnel -->|"直連 Service"| Pod["k3s Cluster<br/>(API Pod)"]
     ArgoCD["Argo CD (GitOps)"] -.->|"Sync Manifests"| Pod
     GHCR["GitHub Container Registry"] -.->|"Pull Image"| Pod
@@ -150,10 +150,10 @@ pnpm dev
 
 ## 文件導覽
 
-- **領域建模**：[GLOSSARY.md](GLOSSARY.md) · [業務規則範例](docs/domain/examples.md) · [使用者故事](docs/domain/stories.md) · [Context Map](docs/domain/context-map.md) · [ERD](docs/domain/erd.md)
+- **領域建模**：[GLOSSARY.md](GLOSSARY.md) · [業務規則範例](docs/domain/examples.md) · [領域故事](docs/domain/stories.md) · [Context Map](docs/domain/context-map.md) · [ERD](docs/domain/erd.md)
 - **踩雷與心得**：[docs/lessons-learned.md](docs/lessons-learned.md)
 - **架構決策（ADRs）**：[docs/adr/](docs/adr/)（0001 Exclusion Constraint ～ 0006 OpenAPI Schema ID）
-- **技術研究**（調研底稿；已定案的部分收斂至上方取捨表與 ADR，E2E 那份仍有待決定的問題）：[取消／改期併發分析](docs/research/cancel-reschedule-concurrency.md) · [部署平台比較](docs/research/deployment-platforms.md) · [E2E 與 Browser Agent 評估](docs/research/e2e-and-browser-agent.md)
+- **技術研究**（調研底稿；已定案的部分收斂至[踩雷與心得](docs/lessons-learned.md)與 ADR，E2E 那份仍有待決定的問題）：[取消／改期併發分析](docs/research/cancel-reschedule-concurrency.md) · [部署平台比較](docs/research/deployment-platforms.md) · [E2E 與 Browser Agent 評估](docs/research/e2e-and-browser-agent.md)
 
 ---
 
@@ -163,4 +163,4 @@ pnpm dev
 
 專案的起始骨架取自 Milan Jovanović 的 [Vertical Slice Architecture Template](https://milanjovanovic.tech/templates/vertical-slice-architecture)（官網免費索取，以 email 寄送，未附授權條款）。由該模板衍生、仍保留原樣的程式碼與文件，著作權歸原作者所有，不在 MIT 授權範圍內。
 
-`docs/agents/domain.md` 和 `docs/agents/triage-labels.md` 由 [mattpocock/skills](https://github.com/mattpocock/skills) 的 setup skill 範本產生，依其 MIT 授權使用，版權歸 Matt Pocock。
+部分檔案由 [mattpocock/skills](https://github.com/mattpocock/skills) 的 skill 範本產生，依其 MIT 授權使用，版權歸 Matt Pocock；檔案清單見 [LICENSE](LICENSE)。

@@ -145,7 +145,7 @@ Browser agent 不打算當必過檢查，原因是成本、結果不穩定，以
 | 在代理後面，應用程式以為請求是 HTTP，Scalar 被瀏覽器當成 mixed content 擋掉 | `6423c06` | ✅ 還原 `X-Forwarded-Proto`；`OpenApiServerUrlTests` |
 | 限流排在驗證之後，沒帶 token 的請求不計入額度 | `cf36435` | ✅ `ClientIpRateLimitTests` 的 `沒帶token的請求也計入額度` |
 | 同一個功能的 PR 疊在另一個 PR 上，下層先合併，上層的內容就沒有進 main | #87 的 base 是 `fix/web-review-followups`，同樣的內容後來重開成 #89 | ✅ CI 的 `pr-base` 擋掉 base 不是 `main` 的 PR |
-| AI 寫的文件跟事實不符：README 寫錯斷言庫、把「部分端點」寫成「強制」、把仍在跑的 k3s 寫成已收斂 | `docs/readme-and-license` 分支 | ❌ 靠 review 抓到；之後考慮在 CI 檢查文件連結和指令 |
+| AI 寫的文件跟事實不符：README 寫錯斷言庫、把「部分端點」寫成「強制」、把仍在跑的 k3s 寫成已收斂 | #96 | ❌ 靠 review 抓到；之後考慮在 CI 檢查文件連結和指令 |
 
 ## 參考資料
 

@@ -7,10 +7,12 @@
 | 層 | 工具 | 驗什麼 | 誰驗 |
 |---|---|---|---|
 | 邏輯與元件 | Vitest 加 Vue Test Utils | `canCheckIn` 這類判斷、表單驗證、畫面怎麼呈現後端的回應 | agent 自己跑，CI 跑 |
-| 主流程 | Playwright，對真實後端（還沒導入） | 登入、找空房、預約、取消這 3 到 5 條主流程 | 導入後由 agent 與 CI 跑；導入前由人驗 |
+| 主流程 | Playwright，後端全部 mock（還沒導入，issue #62） | 登入、找空房、預約、取消這 3 到 5 條主流程 | 導入後由 agent 與 CI 跑；導入前由人驗 |
 | 規則呈現與觀感 | 人 | 409 要顯示什麼、版面與文字 | 人，ticket 標 `ready-for-human` |
 
 規則本身（重疊、併發、狀態互斥）由後端整合測試保證，前端只驗證呈現。
+
+對真實部署的冒煙測試（browser agent）不屬於這三層，也不擋合併，見 `docs/research/e2e-and-browser-agent.md` 與 issue #93。
 
 ## 驗收條件分兩種
 

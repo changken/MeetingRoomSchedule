@@ -7,6 +7,7 @@ Vue 3、Vite、TypeScript、Vue Router、Pinia、supabase-js；套件管理用 p
 ```text
 pnpm install
 pnpm dev        # http://localhost:5173
+pnpm lint       # ESLint
 pnpm test       # Vitest
 pnpm build
 pnpm gen:api    # 從本機 API（http://localhost:5000/openapi/v1.json）重新產生 src/api/schema.d.ts
@@ -21,7 +22,7 @@ API 型別由 OpenAPI 文件產生，不手寫。後端改了端點或回應結�
 | 值 | 設在哪裡 | 說明 |
 |---|---|---|
 | `VITE_SUPABASE_URL`、`VITE_SUPABASE_ANON_KEY` | `web/.env.local` | Supabase 專案網址和 publishable（anon）key，公開值 |
-| `VITE_API_BASE_URL` | `web/.env.local` | 本機填 `http://localhost:5000`；線上填 ACA 的 API 網址（由 CI 在 build 時注入） |
+| `VITE_API_BASE_URL` | `web/.env.local` | 本機填 `http://localhost:5000`；線上填 ACA 的 API 網址（由 Cloudflare Builds 的 Build variables 注入） |
 | `VITE_DEMO_PASSWORD_ALICE`、`_BOB`、`_CAROL`、`_DAVE`、`_CRISTIANO` | `web/.env.local` | 公開 demo 帳號的密碼，會顯示在登入頁上，每個帳號各一組 |
 
 後端那邊要配合設定（在 `src/MeetingRoomSchedule.Api` 目錄用 `dotnet user-secrets set`）：

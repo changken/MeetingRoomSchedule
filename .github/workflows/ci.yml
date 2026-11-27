@@ -219,11 +219,13 @@ jobs:
           echo "push 重試 5 次仍失敗"; exit 1
 
   # 把新 image 部署到 Azure Container Apps。用 OIDC 登入，不存任何長效密碼。
-  # repo variables（Settings → Secrets and variables → Actions → Variables）：
+  # repo secrets（Settings → Secrets and variables → Actions → Secrets）：
   #   AZURE_CLIENT_ID、AZURE_TENANT_ID、AZURE_SUBSCRIPTION_ID，由 deploy/azure/bootstrap.sh 建出
-  # 沒設 AZURE_CLIENT_ID 時整個 job 跳過，所以設定完成前不會讓 main 的 CI 變紅
+  # 用 secrets 而不是 variables：secrets 在 log 的 env／with 標頭也會自動遮罩，
+  # variables 會明文印出（::add-mask:: 擋不住標頭，因為標頭先於它印出）。
+  # job 層級的 if 不能讀 secrets，所以這個 job 不再依設定與否跳過；
+  # 3 個 secrets 沒設時 login 會失敗
   deploy-azure:
-    if: ${{ vars.AZURE_CLIENT_ID != '' }}
     needs: image-manifest
     runs-on: ubuntu-latest
     permissions:
@@ -233,28 +235,11 @@ jobs:
       AZURE_RESOURCE_GROUP: azure-container-app-sg
       AZURE_CONTAINER_APP: ca-meetingroom
     steps:
-      # 在 login 前註冊遮罩：這些不是 Secret，但不希望出現在公開 log。
-      # 只影響之後的 log，不能清除舊紀錄；用 env 傳值，避免插進 shell script
-      - name: Mask Azure identifiers
-        shell: bash
-        env:
-          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
-          # 登入 Azure 的個人 email（會出現在 az 回傳的 createdBy）。
-          # 需在 repo variables 設定 AZURE_OPERATOR_EMAIL；沒設就略過
-          AZURE_OPERATOR_EMAIL: ${{ vars.AZURE_OPERATOR_EMAIL }}
-        run: |
-          for value in "$AZURE_SUBSCRIPTION_ID" "$AZURE_TENANT_ID" "$AZURE_RESOURCE_GROUP" "$AZURE_CONTAINER_APP" "$AZURE_OPERATOR_EMAIL"; do
-            if [[ -n "$value" ]]; then
-              printf '::add-mask::%s\n' "$value"
-            fi
-          done
-
       - uses: azure/login@v2
         with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       # 只換 image；環境變數與機密由 Container App 本身保存，不在 CI 裡
       - name: 更新 Container App 的 image

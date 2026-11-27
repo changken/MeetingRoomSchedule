@@ -233,6 +233,23 @@ jobs:
       AZURE_RESOURCE_GROUP: azure-container-app-sg
       AZURE_CONTAINER_APP: ca-meetingroom
     steps:
+      # 在 login 前註冊遮罩：這些不是 Secret，但不希望出現在公開 log。
+      # 只影響之後的 log，不能清除舊紀錄；用 env 傳值，避免插進 shell script
+      - name: Mask Azure identifiers
+        shell: bash
+        env:
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          # 登入 Azure 的個人 email（會出現在 az 回傳的 createdBy）。
+          # 需在 repo variables 設定 AZURE_OPERATOR_EMAIL；沒設就略過
+          AZURE_OPERATOR_EMAIL: ${{ vars.AZURE_OPERATOR_EMAIL }}
+        run: |
+          for value in "$AZURE_SUBSCRIPTION_ID" "$AZURE_TENANT_ID" "$AZURE_RESOURCE_GROUP" "$AZURE_CONTAINER_APP" "$AZURE_OPERATOR_EMAIL"; do
+            if [[ -n "$value" ]]; then
+              printf '::add-mask::%s\n' "$value"
+            fi
+          done
+
       - uses: azure/login@v2
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
@@ -243,6 +260,8 @@ jobs:
       - name: 更新 Container App 的 image
         run: |
           az containerapp update \
+            --output none \
+            --only-show-errors \
             --name "$AZURE_CONTAINER_APP" \
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --image "ghcr.io/${{ github.repository_owner }}/meetingroomschedule:${{ github.sha }}"

@@ -8,11 +8,13 @@
 
 - 根目錄 `GLOSSARY.md`：畫面文字用中文詞，識別字用英文詞，不用 _Avoid_ 裡的詞
 - ADR 0004（含 2026-11 補充）：身分驗證和公開 demo 帳號的前提
+- ADR 0007：行事曆採用 FullCalendar 的理由與限制
 
 ## 規則
 
 - 畫面一律用繁體中文；時間一律用 Asia/Taipei 顯示和輸入
 - 樣式用 Bootstrap 5.3（npm 的 `bootstrap`，只引入 CSS），對話框用 Bootstrap 的 Modal；不用 `bootstrap-vue-next` 或 Tailwind，也不自己另寫一套元件樣式。手機寬度不破版即可，不另外設計手機版
+- 行事曆例外（ADR 0007）：週檢視可用 `@fullcalendar/*`、`@fullcalendar/bootstrap5` 主題和 `@fullcalendar/luxon3`，不另外覆寫它們的 CSS；時區、開放時間、時間格長度一律來自 `/booking-rules`
 - 前端不含規則邏輯：規則參數和報到時窗由後端提供，前端不自己算、不寫死
 - 規則相關的呈現方式（例如 409 要顯示什麼）由人決定，並由人實際操作驗證
 - API 型別由 OpenAPI 文件產生（`pnpm gen:api`），不手寫；`src/api/schema.d.ts` 要跟著 commit

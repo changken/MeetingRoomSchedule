@@ -250,3 +250,21 @@ jobs:
             --name "$AZURE_CONTAINER_APP" \
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --image "ghcr.io/${{ github.repository_owner }}/meetingroomschedule:${{ github.sha }}"
+
+      - name: 冒煙測試 /health/live
+        run: |
+          FQDN=$(az containerapp show \
+            --name "$AZURE_CONTAINER_APP" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --query properties.configuration.ingress.fqdn \
+            --output tsv)
+          for i in $(seq 1 12); do
+            if curl -fsS --max-time 5 "https://${FQDN}/health/live" >/dev/null; then
+              echo "冒煙測試通過（第 ${i} 次）"
+              exit 0
+            fi
+            echo "第 ${i} 次檢查失敗，5 秒後重試..."
+            sleep 5
+          done
+          echo "::error::/health/live 連續 12 次檢查失敗"
+          exit 1

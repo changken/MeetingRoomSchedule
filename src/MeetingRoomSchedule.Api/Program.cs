@@ -1,8 +1,6 @@
 using Scalar.AspNetCore;
 using FluentValidation;
 using System.Reflection;
-using HealthChecks.UI.Client;
-using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Serilog;
 using MeetingRoomSchedule.Api;
@@ -64,10 +62,7 @@ if (app.Environment.IsDemoEnvironment() && app.Configuration.GetValue<bool>("Dem
     await scope.ServiceProvider.GetRequiredService<DemoSeeder>().ApplyAsync();
 }
 
-/*app.MapHealthChecks("health", new HealthCheckOptions
-{
-    ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
-});*/
+app.MapHealthEndpoints();
 
 app.UseForwardedHeaders();
 

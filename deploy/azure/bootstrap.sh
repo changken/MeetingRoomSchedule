@@ -80,6 +80,61 @@ az containerapp create -n "$APP_NAME" -g "$RG" --environment "$ENV_NAME" \
     "Cors__AllowedOrigins__0=${FRONTEND_ORIGIN}" \
     "ASPNETCORE_ENVIRONMENT=Production" >/dev/null
 
+echo "==> 套用健康檢查 probe（Startup／Liveness／Readiness）"
+# 只有 1 個 replica，readiness 若查 DB 會把 Supabase 短暫抖動放大成整站 503，
+# 所以三種 probe 皆打 /health/live（待 replica 超過 1 個再重估）；
+# startup 給 30×5s（150 秒）讓啟動時的 migration 跑完。
+PROBES_YAML=$(mktemp)
+trap 'rm -f "$PROBES_YAML"' EXIT
+cat > "$PROBES_YAML" <<YAML
+properties:
+  template:
+    containers:
+      - name: "${APP_NAME}"
+        image: "${IMAGE}"
+        resources:
+          cpu: 0.25
+          memory: 0.5Gi
+        env:
+          - name: ConnectionStrings__Database
+            secretRef: db
+          - name: Supabase__Url
+            value: "${SUPABASE_URL}"
+          - name: Supabase__AnonKey
+            secretRef: supabase-anon
+          - name: Cors__AllowedOrigins__0
+            value: "${FRONTEND_ORIGIN}"
+          - name: ASPNETCORE_ENVIRONMENT
+            value: Production
+        probes:
+          - type: Startup
+            httpGet:
+              path: /health/live
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 30
+          - type: Liveness
+            httpGet:
+              path: /health/live
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          - type: Readiness
+            httpGet:
+              path: /health/live
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+            successThreshold: 1
+YAML
+az containerapp update -n "$APP_NAME" -g "$RG" --yaml "$PROBES_YAML" >/dev/null
+
 FQDN=$(az containerapp show -n "$APP_NAME" -g "$RG" --query properties.configuration.ingress.fqdn -o tsv)
 
 cat <<EOF

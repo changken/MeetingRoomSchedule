@@ -142,6 +142,7 @@ pnpm dev
 
 第一版聚焦於核心預約不變條件、前後端 MVP 閉環與基礎工程護欄；後續預計推進：
 
+- **可觀測性（Observability）**：後端已完成健康檢查端點（`/health/live`、`/health`）、ACA probe 與結構化日誌；後續於前端顯示請求追蹤識別碼（`X-Request-Id`／`traceId`）（見 Issue #99）。
 - **前端 E2E 與部署後冒煙**：導入核心主流程的 Playwright Mock E2E，並評估受控權限下的 Browser Agent 冒煙流程（見 Issue #93）。
 - **進階資安加固**：細部 CSP／Security Headers 調校、CI 依賴漏洞掃描與自動化安全檢測。
 - **MCP Server 延伸**：於既有 REST API 外層封裝 Model Context Protocol（MCP），支援以 AI 助手查詢空房與操作預約。

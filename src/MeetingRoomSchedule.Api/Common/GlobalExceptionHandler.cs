@@ -11,7 +11,12 @@ internal sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> log
         Exception exception,
         CancellationToken cancellationToken)
     {
+        string requestId = RequestId.Get(httpContext);
+
         logger.LogError(exception, "Unhandled exception occurred");
+
+        // ExceptionHandlerMiddleware 在呼叫 TryHandleAsync 前會清除回應標頭，這裡必須補回
+        httpContext.Response.Headers[RequestId.HeaderName] = requestId;
 
         var problemDetails = new ProblemDetails
         {
@@ -19,6 +24,7 @@ internal sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> log
             Type = "https://datatracker.ietf.org/doc/html/rfc7231#section-6.6.1",
             Title = "Server failure"
         };
+        problemDetails.Extensions["traceId"] = requestId;
 
         httpContext.Response.StatusCode = problemDetails.Status.Value;
 

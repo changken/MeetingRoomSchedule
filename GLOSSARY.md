@@ -44,7 +44,7 @@ _Avoid_: Free、Vacant
 依 Period、人數和 Equipment，找出所有 Available 的 Room。
 
 **Room Schedule（會議室時程）**:
-某間 Room 在某一天的所有 Active Booking，所有 Employee 都看得到。
+某間 Room 在一段日期內的所有 Active Booking，所有 Employee 都看得到。
 _Avoid_: Calendar
 
 ### People

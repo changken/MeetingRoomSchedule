@@ -51,6 +51,7 @@ internal static class ServiceCollectionExtensions
                 .AllowAnyHeader()
                 .AllowAnyMethod()
                 .AllowCredentials()
+                .WithExposedHeaders(RequestId.HeaderName)
                 // 前端與 API 不同網域，每個帶 Authorization 的請求都要先 preflight；
                 // 讓瀏覽器快取結果。7200 秒是 Chrome 的上限，設更大也會被截到這個值
                 .SetPreflightMaxAge(TimeSpan.FromSeconds(7200))));

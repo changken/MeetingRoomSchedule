@@ -55,7 +55,9 @@ public static class DependencyInjection
         services.AddControllers();
 
         services.AddExceptionHandler<GlobalExceptionHandler>();
-        services.AddProblemDetails();
+        services.AddProblemDetails(options =>
+            options.CustomizeProblemDetails = ctx =>
+                ctx.ProblemDetails.Extensions["traceId"] = RequestId.Get(ctx.HttpContext));
 
         return services;
     }

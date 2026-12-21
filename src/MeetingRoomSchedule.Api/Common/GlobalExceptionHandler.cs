@@ -1,9 +1,13 @@
-﻿using Microsoft.AspNetCore.Diagnostics;
+﻿using Microsoft.AspNetCore.Cors.Infrastructure;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MeetingRoomSchedule.Api.Common;
 
-internal sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger)
+internal sealed class GlobalExceptionHandler(
+    ILogger<GlobalExceptionHandler> logger,
+    ICorsService corsService,
+    ICorsPolicyProvider corsPolicyProvider)
     : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(
@@ -17,6 +21,16 @@ internal sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> log
 
         // ExceptionHandlerMiddleware 在呼叫 TryHandleAsync 前會清除回應標頭，這裡必須補回
         httpContext.Response.Headers[RequestId.HeaderName] = requestId;
+
+        if (httpContext.Request.Headers.ContainsKey("Origin"))
+        {
+            CorsPolicy? policy = await corsPolicyProvider.GetPolicyAsync(httpContext, null);
+            if (policy is not null)
+            {
+                CorsResult corsResult = corsService.EvaluatePolicy(httpContext, policy);
+                corsService.ApplyResult(corsResult, httpContext.Response);
+            }
+        }
 
         var problemDetails = new ProblemDetails
         {

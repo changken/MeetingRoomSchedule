@@ -8,8 +8,8 @@ public sealed class EmployeeLogContextMiddleware(RequestDelegate next)
     {
         if (RequestLogContext.TryGetEmployee(context, out Guid employeeId, out string displayName))
         {
-            using (LogContext.PushProperty("EmployeeId", employeeId))
-            using (LogContext.PushProperty("EmployeeDisplayName", displayName))
+            using (LogContext.PushProperty(RequestLogContext.EmployeeIdProperty, employeeId))
+            using (LogContext.PushProperty(RequestLogContext.EmployeeDisplayNameProperty, displayName))
             {
                 await next.Invoke(context);
             }
@@ -19,7 +19,7 @@ public sealed class EmployeeLogContextMiddleware(RequestDelegate next)
 
         if (RequestLogContext.TryGetAccountId(context, out Guid accountId))
         {
-            using (LogContext.PushProperty("AccountId", accountId))
+            using (LogContext.PushProperty(RequestLogContext.AccountIdProperty, accountId))
             {
                 await next.Invoke(context);
             }

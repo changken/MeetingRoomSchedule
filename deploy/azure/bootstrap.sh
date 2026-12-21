@@ -89,6 +89,9 @@ trap 'rm -f "$PROBES_YAML"' EXIT
 cat > "$PROBES_YAML" <<YAML
 properties:
   template:
+    scale:
+      minReplicas: 1
+      maxReplicas: 1
     containers:
       - name: "${APP_NAME}"
         image: "${IMAGE}"

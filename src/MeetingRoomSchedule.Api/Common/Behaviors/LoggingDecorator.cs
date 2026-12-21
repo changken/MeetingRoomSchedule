@@ -7,17 +7,20 @@ namespace MeetingRoomSchedule.Api.Common.Behaviors;
 
 internal static class LoggingDecorator
 {
-    private static void LogCommandFailure(ILogger logger, Error error, string commandName)
+    private static void LogFailure(ILogger logger, string kind, string name, Error error)
     {
+        LogLevel level = error.Type == ErrorType.Failure ? LogLevel.Error : LogLevel.Warning;
+
         using (LogContext.PushProperty("Error", error, true))
         {
-            if (error.Type == ErrorType.Failure)
+            // 使用常數樣板避開 CA2254，同時保留既有 structured log 的屬性名稱與文字開頭
+            if (kind == "query")
             {
-                logger.LogError("Completed command {Command} with error", commandName);
+                logger.Log(level, "Completed query {Query} with error", name);
             }
             else
             {
-                logger.LogWarning("Completed command {Command} with error", commandName);
+                logger.Log(level, "Completed command {Command} with error", name);
             }
         }
     }
@@ -42,7 +45,7 @@ internal static class LoggingDecorator
             }
             else
             {
-                LogCommandFailure(logger, result.Error, commandName);
+                LogFailure(logger, "command", commandName, result.Error);
             }
 
             return result;
@@ -69,7 +72,7 @@ internal static class LoggingDecorator
             }
             else
             {
-                LogCommandFailure(logger, result.Error, commandName);
+                LogFailure(logger, "command", commandName, result.Error);
             }
 
             return result;
@@ -96,17 +99,7 @@ internal static class LoggingDecorator
             }
             else
             {
-                using (LogContext.PushProperty("Error", result.Error, true))
-                {
-                    if (result.Error.Type == ErrorType.Failure)
-                    {
-                        logger.LogError("Completed query {Query} with error", queryName);
-                    }
-                    else
-                    {
-                        logger.LogWarning("Completed query {Query} with error", queryName);
-                    }
-                }
+                LogFailure(logger, "query", queryName, result.Error);
             }
 
             return result;

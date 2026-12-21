@@ -124,12 +124,12 @@ app.UseSerilogRequestLogging(options =>
     {
         if (RequestLogContext.TryGetEmployee(httpContext, out Guid employeeId, out string displayName))
         {
-            diagnosticContext.Set("EmployeeId", employeeId);
-            diagnosticContext.Set("EmployeeDisplayName", displayName);
+            diagnosticContext.Set(RequestLogContext.EmployeeIdProperty, employeeId);
+            diagnosticContext.Set(RequestLogContext.EmployeeDisplayNameProperty, displayName);
         }
         else if (RequestLogContext.TryGetAccountId(httpContext, out Guid accountId))
         {
-            diagnosticContext.Set("AccountId", accountId);
+            diagnosticContext.Set(RequestLogContext.AccountIdProperty, accountId);
         }
     };
 });

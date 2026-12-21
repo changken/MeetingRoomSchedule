@@ -2,6 +2,10 @@ namespace MeetingRoomSchedule.Api.Common;
 
 internal static class RequestLogContext
 {
+    internal const string EmployeeIdProperty = "EmployeeId";
+    internal const string EmployeeDisplayNameProperty = "EmployeeDisplayName";
+    internal const string AccountIdProperty = "AccountId";
+
     private static readonly object EmployeeKey = new();
     private static readonly object AccountIdKey = new();
 

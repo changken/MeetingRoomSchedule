@@ -8,7 +8,8 @@ namespace MeetingRoomSchedule.Api.Features.Bookings;
 public sealed class NoShowReleaseWorker(
     IServiceScopeFactory scopeFactory,
     ILogger<NoShowReleaseWorker> logger,
-    bool enabled = true)
+    bool enabled = true,
+    NoShowReleaseHeartbeat? heartbeat = null)
     : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
@@ -44,6 +45,7 @@ public sealed class NoShowReleaseWorker(
             INoShowReleaser releaser = scope.ServiceProvider.GetRequiredService<INoShowReleaser>();
 
             int released = await releaser.ReleaseOverdueAsync(null, cancellationToken);
+            heartbeat?.RecordSuccess();
             if (released > 0)
             {
                 logger.LogInformation("未報到釋放：釋放 {Count} 筆 Booking", released);

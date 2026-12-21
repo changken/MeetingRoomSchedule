@@ -73,7 +73,11 @@ public sealed class HealthEndpointTests : BaseIntegrationTest
         AssertMinimalHealthShape(
             body,
             "Healthy",
-            new Dictionary<string, string> { ["database"] = "Healthy" });
+            new Dictionary<string, string>
+            {
+                ["database"] = "Healthy",
+                ["no-show-release"] = "Healthy"
+            });
     }
 
     [Fact]
@@ -108,7 +112,11 @@ public sealed class HealthEndpointTests : BaseIntegrationTest
         AssertMinimalHealthShape(
             healthBody,
             "Unhealthy",
-            new Dictionary<string, string> { ["database"] = "Unhealthy" });
+            new Dictionary<string, string>
+            {
+                ["database"] = "Unhealthy",
+                ["no-show-release"] = "Healthy"
+            });
 
         healthBody.ShouldNotContain(secretPassword);
         healthBody.ShouldNotContain("127.0.0.1");

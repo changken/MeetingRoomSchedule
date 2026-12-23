@@ -6,6 +6,8 @@ export default defineConfig({
   plugins: [vue()],
   test: {
     environment: 'jsdom',
+    // Playwright 測試交由 pnpm test:e2e 執行，避免 Vitest 撿到
+    exclude: ['e2e/**', '**/node_modules/**', '**/dist/**'],
     // 測試用的固定值，不依賴本機 .env
     env: {
       // CI 沒有 .env：API 要絕對網址（Node 的 fetch 不收相對路徑），Supabase 只需要非空值

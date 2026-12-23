@@ -1,0 +1,16 @@
+{
+  "browser": {
+    "browserName": "chromium",
+    "isolated": true,
+    "launchOptions": {
+      "headless": true
+    },
+    "contextOptions": {
+      "timezoneId": "Asia/Taipei",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      }
+    }
+  }
+}

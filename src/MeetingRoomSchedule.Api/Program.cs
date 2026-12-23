@@ -1,18 +1,42 @@
-using Scalar.AspNetCore;
-using FluentValidation;
 using System.Reflection;
-using HealthChecks.UI.Client;
-using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using Microsoft.AspNetCore.HttpOverrides;
-using Serilog;
 using MeetingRoomSchedule.Api;
+using MeetingRoomSchedule.Api.Common;
 using MeetingRoomSchedule.Api.Common.Endpoints;
 using MeetingRoomSchedule.Api.Common.Extensions;
 using MeetingRoomSchedule.Api.Features.DemoOperations;
+using Microsoft.AspNetCore.HttpOverrides;
+using Serilog;
+using Serilog.Core;
+using Serilog.Events;
+using Serilog.Formatting.Compact;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
-//builder.Host.UseSerilog((context, loggerConfig) => loggerConfig.ReadFrom.Configuration(context.Configuration));
+// 啟用 Serilog：若設定檔有 Serilog 區段（Development）則沿用，否則（Production／Testing）輸出單行 JSON 到 console
+builder.Host.UseSerilog(
+    (context, services, loggerConfig) =>
+    {
+        loggerConfig.Enrich.FromLogContext();
+
+        if (context.Configuration.GetSection("Serilog").Exists())
+        {
+            loggerConfig.ReadFrom.Configuration(context.Configuration);
+        }
+        else
+        {
+            loggerConfig
+                .MinimumLevel.Information()
+                .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
+                .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
+                .WriteTo.Console(new RenderedCompactJsonFormatter());
+        }
+
+        foreach (ILogEventSink sink in services.GetServices<ILogEventSink>())
+        {
+            loggerConfig.WriteTo.Sink(sink);
+        }
+    },
+    preserveStaticLogger: true);
 
 builder.Services.AddOpenApiWithAuth();
 
@@ -64,10 +88,7 @@ if (app.Environment.IsDemoEnvironment() && app.Configuration.GetValue<bool>("Dem
     await scope.ServiceProvider.GetRequiredService<DemoSeeder>().ApplyAsync();
 }
 
-/*app.MapHealthChecks("health", new HealthCheckOptions
-{
-    ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
-});*/
+app.MapHealthEndpoints();
 
 app.UseForwardedHeaders();
 
@@ -75,7 +96,43 @@ app.UseSecurityHeaders();
 
 app.UseRequestContextLogging();
 
-//app.UseSerilogRequestLogging();
+app.UseSerilogRequestLogging(options =>
+{
+    // preserveStaticLogger: true 時 Serilog.Log.Logger 仍是靜默 logger，必須明確指定 DI 註冊的 logger
+    options.Logger = app.Services.GetRequiredService<Serilog.ILogger>();
+
+    // 排除 health 端點；5xx 與未處理例外記 Error，其餘記 Information
+    options.GetLevel = (httpContext, _, ex) =>
+    {
+        if (ex is not null)
+        {
+            return LogEventLevel.Error;
+        }
+
+        if (httpContext.Request.Path.StartsWithSegments("/health", StringComparison.OrdinalIgnoreCase))
+        {
+            return LogEventLevel.Verbose;
+        }
+
+        return httpContext.Response.StatusCode >= StatusCodes.Status500InternalServerError
+            ? LogEventLevel.Error
+            : LogEventLevel.Information;
+    };
+
+    // 確認是 Employee 才記 EmployeeId 與顯示名稱；403 的非 Employee Account 只記 AccountId，絕不記 email 或 token
+    options.EnrichDiagnosticContext = (diagnosticContext, httpContext) =>
+    {
+        if (RequestLogContext.TryGetEmployee(httpContext, out Guid employeeId, out string displayName))
+        {
+            diagnosticContext.Set(RequestLogContext.EmployeeIdProperty, employeeId);
+            diagnosticContext.Set(RequestLogContext.EmployeeDisplayNameProperty, displayName);
+        }
+        else if (RequestLogContext.TryGetAccountId(httpContext, out Guid accountId))
+        {
+            diagnosticContext.Set(RequestLogContext.AccountIdProperty, accountId);
+        }
+    };
+});
 
 app.UseExceptionHandler();
 
@@ -88,6 +145,8 @@ app.UseRateLimiter();
 app.UseAuthentication();
 
 app.UseAuthorization();
+
+app.UseEmployeeLogContext();
 
 // REMARK: If you want to use Controllers, you'll need this.
 app.MapControllers();

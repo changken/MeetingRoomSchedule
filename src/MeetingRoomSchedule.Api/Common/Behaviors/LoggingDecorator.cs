@@ -7,6 +7,24 @@ namespace MeetingRoomSchedule.Api.Common.Behaviors;
 
 internal static class LoggingDecorator
 {
+    private static void LogFailure(ILogger logger, string kind, string name, Error error)
+    {
+        LogLevel level = error.Type == ErrorType.Failure ? LogLevel.Error : LogLevel.Warning;
+
+        using (LogContext.PushProperty("Error", error, true))
+        {
+            // 使用常數樣板避開 CA2254，同時保留既有 structured log 的屬性名稱與文字開頭
+            if (kind == "query")
+            {
+                logger.Log(level, "Completed query {Query} with error", name);
+            }
+            else
+            {
+                logger.Log(level, "Completed command {Command} with error", name);
+            }
+        }
+    }
+
     internal sealed class CommandHandler<TCommand, TResponse>(
         ICommandHandler<TCommand, TResponse> innerHandler,
         ILogger<CommandHandler<TCommand, TResponse>> logger)
@@ -27,10 +45,7 @@ internal static class LoggingDecorator
             }
             else
             {
-                using (LogContext.PushProperty("Error", result.Error, true))
-                {
-                    logger.LogError("Completed command {Command} with error", commandName);
-                }
+                LogFailure(logger, "command", commandName, result.Error);
             }
 
             return result;
@@ -57,10 +72,7 @@ internal static class LoggingDecorator
             }
             else
             {
-                using (LogContext.PushProperty("Error", result.Error, true))
-                {
-                    logger.LogError("Completed command {Command} with error", commandName);
-                }
+                LogFailure(logger, "command", commandName, result.Error);
             }
 
             return result;
@@ -87,10 +99,7 @@ internal static class LoggingDecorator
             }
             else
             {
-                using (LogContext.PushProperty("Error", result.Error, true))
-                {
-                    logger.LogError("Completed query {Query} with error", queryName);
-                }
+                LogFailure(logger, "query", queryName, result.Error);
             }
 
             return result;

@@ -17,4 +17,11 @@ public static class MiddlewareExtensions
 
         return app;
     }
+
+    public static IApplicationBuilder UseEmployeeLogContext(this IApplicationBuilder app)
+    {
+        app.UseMiddleware<EmployeeLogContextMiddleware>();
+
+        return app;
+    }
 }

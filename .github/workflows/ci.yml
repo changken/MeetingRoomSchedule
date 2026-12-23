@@ -250,3 +250,71 @@ jobs:
             --name "$AZURE_CONTAINER_APP" \
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --image "ghcr.io/${{ github.repository_owner }}/meetingroomschedule:${{ github.sha }}"
+
+      - name: 冒煙測試 /health/live
+        env:
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          FQDN=""
+          READY=false
+          # 等待新 revision（image 結尾為這次 SHA）進入 Running；startup probe 最長 150s，這裡等 36×5s（180s）
+          for i in $(seq 1 36); do
+            APP_JSON=$(az containerapp show \
+              --only-show-errors \
+              --name "$AZURE_CONTAINER_APP" \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --output json)
+            REV=$(jq -r '.properties.latestRevisionName // ""' <<< "$APP_JSON")
+            FQDN=$(jq -r '.properties.configuration.ingress.fqdn // ""' <<< "$APP_JSON")
+            APP_PROV=$(jq -r '.properties.provisioningState // ""' <<< "$APP_JSON")
+
+            if [ -n "$REV" ]; then
+              REV_JSON=$(az containerapp revision show \
+                --only-show-errors \
+                --name "$AZURE_CONTAINER_APP" \
+                --resource-group "$AZURE_RESOURCE_GROUP" \
+                --revision "$REV" \
+                --output json)
+              REV_IMAGE=$(jq -r '.properties.template.containers[0].image // ""' <<< "$REV_JSON")
+              RUNNING_STATE=$(jq -r '.properties.runningState // ""' <<< "$REV_JSON")
+              PROVISIONING_STATE=$(jq -r '.properties.provisioningState // ""' <<< "$REV_JSON")
+
+              if [[ "$REV_IMAGE" == *":${TARGET_SHA}" ]]; then
+                if [ "$PROVISIONING_STATE" = "Failed" ] || [ "$RUNNING_STATE" = "Failed" ]; then
+                  echo "::error::新 revision ${REV} 失敗（provisioningState=${PROVISIONING_STATE}, runningState=${RUNNING_STATE}）"
+                  exit 1
+                fi
+                if [ "$RUNNING_STATE" = "Running" ]; then
+                  echo "新 revision ${REV} 已啟動（第 ${i} 次檢查）"
+                  READY=true
+                  break
+                fi
+                echo "等待新 revision ${REV} 啟動（第 ${i} 次：runningState=${RUNNING_STATE}, provisioningState=${PROVISIONING_STATE}）..."
+              else
+                if [ "$APP_PROV" = "Failed" ]; then
+                  echo "::error::Container App 部署失敗（provisioningState=${APP_PROV}）"
+                  exit 1
+                fi
+                echo "等待 latestRevisionName 切換到新 image（第 ${i} 次：目前 ${REV}）..."
+              fi
+            else
+              echo "等待 latestRevisionName 產生（第 ${i} 次）..."
+            fi
+            sleep 5
+          done
+
+          if [ "$READY" != "true" ]; then
+            echo "::error::等待新 revision 進入 Running 超時（180s）"
+            exit 1
+          fi
+
+          for i in $(seq 1 12); do
+            if curl -fsS --max-time 5 "https://${FQDN}/health/live" >/dev/null; then
+              echo "冒煙測試通過（第 ${i} 次）"
+              exit 0
+            fi
+            echo "第 ${i} 次檢查失敗，5 秒後重試..."
+            sleep 5
+          done
+          echo "::error::/health/live 連續 12 次檢查失敗"
+          exit 1

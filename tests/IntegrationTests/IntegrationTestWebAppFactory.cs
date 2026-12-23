@@ -1,16 +1,18 @@
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using IntegrationTests.Clock;
+using IntegrationTests.Observability;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using MeetingRoomSchedule.Api.Common;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Serilog.Core;
 using Testcontainers.PostgreSql;
 using MeetingRoomSchedule.Api;
+using MeetingRoomSchedule.Api.Common;
 using MeetingRoomSchedule.Api.Database;
 using MeetingRoomSchedule.Api.Features.Employees;
 
@@ -27,12 +29,16 @@ public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program
     // 假時鐘：取代應用程式的 IDateTimeProvider，測試可設定任意 UTC 時間
     public FakeDateTimeProvider Clock { get; } = new();
 
+    // 記憶體 Serilog sink：測試用來檢查結構化 log 內容與屬性
+    public InMemoryLogSink LogSink { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IDateTimeProvider>();
             services.AddSingleton<IDateTimeProvider>(Clock);
+            services.AddSingleton<ILogEventSink>(LogSink);
         });
 
         builder.UseSetting("ConnectionStrings:Database", _dbContainer.GetConnectionString());

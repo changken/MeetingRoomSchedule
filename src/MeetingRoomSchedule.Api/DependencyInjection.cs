@@ -7,6 +7,7 @@ using MeetingRoomSchedule.Api.Authentication;
 using MeetingRoomSchedule.Api.Authorization;
 using MeetingRoomSchedule.Api.Common;
 using MeetingRoomSchedule.Api.Common.Behaviors;
+using MeetingRoomSchedule.Api.Common.HealthChecks;
 using MeetingRoomSchedule.Api.Common.Messaging;
 using MeetingRoomSchedule.Api.Database;
 using MeetingRoomSchedule.Api.Features.Auth;
@@ -55,7 +56,9 @@ public static class DependencyInjection
         services.AddControllers();
 
         services.AddExceptionHandler<GlobalExceptionHandler>();
-        services.AddProblemDetails();
+        services.AddProblemDetails(options =>
+            options.CustomizeProblemDetails = ctx =>
+                ctx.ProblemDetails.Extensions["traceId"] = RequestId.Get(ctx.HttpContext));
 
         return services;
     }
@@ -81,11 +84,14 @@ public static class DependencyInjection
         // Demo 登入代理呼叫 Supabase Auth 用的 typed HttpClient
         services.AddHttpClient<SupabaseAuthClient>();
 
+        services.AddSingleton<NoShowReleaseHeartbeat>();
+
         // 背景排程每分鐘釋放逾時 Booking；NoShowRelease:Enabled=false 可停用（整合測試使用）
         services.AddHostedService(sp => new NoShowReleaseWorker(
             sp.GetRequiredService<IServiceScopeFactory>(),
             sp.GetRequiredService<ILogger<NoShowReleaseWorker>>(),
-            configuration.GetValue("NoShowRelease:Enabled", true)));
+            configuration.GetValue("NoShowRelease:Enabled", true),
+            sp.GetRequiredService<NoShowReleaseHeartbeat>()));
 
         services.AddTransient<IDomainEventsDispatcher, DomainEventsDispatcher>();
 
@@ -115,7 +121,8 @@ public static class DependencyInjection
     {
         services
             .AddHealthChecks()
-            .AddNpgSql(configuration.GetConnectionString("Database")!);
+            .AddNpgSql(configuration.GetConnectionString("Database")!, name: "database")
+            .AddCheck<NoShowReleaseHealthCheck>("no-show-release");
 
         return services;
     }

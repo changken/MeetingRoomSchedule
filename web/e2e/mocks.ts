@@ -16,7 +16,7 @@ const PREFLIGHT_HEADERS: Record<string, string> = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
   'access-control-allow-headers':
-    'authorization, content-type, idempotency-key, apikey, x-client-info',
+    'authorization, content-type, idempotency-key, apikey, x-client-info, x-supabase-api-version',
 }
 
 export const mockEmployee: components['schemas']['GetMeResponse'] = {
@@ -97,6 +97,33 @@ export async function fulfillJson(route: Route, body: unknown, status = 200) {
   })
 }
 
+export async function fulfillProblem(route: Route, body: unknown, status: number) {
+  await route.fulfill({
+    status,
+    contentType: 'application/problem+json',
+    headers: CORS_HEADERS,
+    body: JSON.stringify(body),
+  })
+}
+
+function isCreateBookingRequest(
+  value: unknown,
+): value is components['schemas']['CreateBookingRequest'] {
+  if (typeof value !== 'object' || value === null) return false
+  return (
+    'roomId' in value &&
+    typeof value.roomId === 'string' &&
+    'start' in value &&
+    typeof value.start === 'string' &&
+    'end' in value &&
+    typeof value.end === 'string' &&
+    'subject' in value &&
+    typeof value.subject === 'string' &&
+    'expectedAttendees' in value &&
+    (typeof value.expectedAttendees === 'number' || typeof value.expectedAttendees === 'string')
+  )
+}
+
 export function buildCreatedBooking(
   payload: components['schemas']['CreateBookingRequest'],
 ): components['schemas']['CreateBookingResponse'] {
@@ -114,7 +141,14 @@ export function buildCreatedBooking(
 }
 
 export interface SetupMocksOptions {
-  onCreateBooking?: (route: Route, request: Request) => Promise<void>
+  /**
+   * 覆寫 POST /bookings 的回應；回傳 false 代表沿用預設 201 建立成功回應。
+   */
+  onCreateBooking?: (
+    route: Route,
+    request: Request,
+    body: components['schemas']['CreateBookingRequest'],
+  ) => Promise<boolean | void>
 }
 
 export interface MockContext {
@@ -199,15 +233,21 @@ export async function setupMocks(page: Page, options: SetupMocksOptions = {}): P
     }
 
     if (method === 'POST' && url.pathname === '/bookings') {
-      const body = request.postDataJSON() as components['schemas']['CreateBookingRequest']
+      const body: unknown = request.postDataJSON()
+      if (!isCreateBookingRequest(body)) {
+        await failUnexpected(route, request)
+        return
+      }
       ctx.createBookingRequests.push({
         headers: await request.allHeaders(),
         body,
       })
 
       if (options.onCreateBooking) {
-        await options.onCreateBooking(route, request)
-        return
+        const handled = await options.onCreateBooking(route, request, body)
+        if (handled !== false) {
+          return
+        }
       }
 
       await fulfillJson(route, buildCreatedBooking(body), 201)

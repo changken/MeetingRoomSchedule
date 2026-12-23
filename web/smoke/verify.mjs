@@ -9,21 +9,35 @@ export const REQUIRED_STEPS = [
   'cancel_booking',
 ]
 
+export const REQUIRED_SCREENSHOTS = [
+  '01-after-login.png',
+  '02-available-rooms.png',
+  '03-booking-created.png',
+  '04-booking-cancelled.png',
+]
+
 const DEFAULT_PAGE_SIZE = 100
-const DEFAULT_MAX_PAGES = 20
+const MAX_PAGES = 20
+
+/**
+ * 檢查字串是否為合法的 YYYY-MM-DD 日曆日期（含閏年與月份天數檢查）。
+ */
+export function isValidCalendarDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false
+  }
+  const [y, m, d] = value.split('-').map(Number)
+  const cal = new Date(Date.UTC(y, m - 1, d))
+  return cal.getUTCFullYear() === y && cal.getUTCMonth() + 1 === m && cal.getUTCDate() === d
+}
 
 /**
  * 計算指定 Asia/Taipei 日期 10:00–11:00 對應的 UTC epoch 毫秒區間。
  * Asia/Taipei 無日光節約時間，固定為 UTC+08:00（10:00–11:00 = 02:00Z–03:00Z）。
  */
 export function expectedTaipeiPeriodUtcMs(targetDate) {
-  if (typeof targetDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
-    throw new Error(`目標日期格式必須為 YYYY-MM-DD，收到：${targetDate}`)
-  }
-  const [y, m, d] = targetDate.split('-').map(Number)
-  const cal = new Date(Date.UTC(y, m - 1, d))
-  if (cal.getUTCFullYear() !== y || cal.getUTCMonth() + 1 !== m || cal.getUTCDate() !== d) {
-    throw new Error(`目標日期不是合法的日曆日期：${targetDate}`)
+  if (!isValidCalendarDate(targetDate)) {
+    throw new Error(`目標日期必須為合法的 YYYY-MM-DD 日曆日期，收到：${targetDate}`)
   }
   const startMs = Date.parse(`${targetDate}T02:00:00Z`)
   const endMs = Date.parse(`${targetDate}T03:00:00Z`)
@@ -31,35 +45,65 @@ export function expectedTaipeiPeriodUtcMs(targetDate) {
 }
 
 /**
- * 檢查 claude -p 的 JSON 輸出是否包含完整的 structured_output，且四個必要步驟皆為 pass。
+ * 檢查 claude -p 的 JSON 輸出是否包含完整的 structured_output、未標記錯誤、
+ * 四個必要步驟各恰好出現一次且皆為 pass，並交叉核對 subject 與 targetDate。
  */
-export function verifyStructuredOutput(rawResult) {
+export function verifyStructuredOutput(rawResult, { expectedSubject, targetDate } = {}) {
   const errors = []
+  if (rawResult?.is_error === true) {
+    errors.push('raw-result.json 標記 is_error 為 true')
+  }
+
   if (!rawResult || typeof rawResult.structured_output !== 'object' || rawResult.structured_output === null) {
+    errors.push('raw-result.json 缺少 structured_output')
     return {
       ok: false,
-      errors: ['raw-result.json 缺少 structured_output'],
+      errors,
       structuredOutput: null,
       steps: [],
     }
   }
 
   const out = rawResult.structured_output
+  if (expectedSubject !== undefined && out.bookingSubject !== expectedSubject) {
+    errors.push(`structured_output.bookingSubject 不符：預期「${expectedSubject}」，收到「${out.bookingSubject ?? '(無)'}」`)
+  }
+  if (targetDate !== undefined && out.targetDate !== targetDate) {
+    errors.push(`structured_output.targetDate 不符：預期「${targetDate}」，收到「${out.targetDate ?? '(無)'}」`)
+  }
+
   const steps = Array.isArray(out.steps) ? out.steps : []
+  const requiredSet = new Set(REQUIRED_STEPS)
+  const grouped = new Map(REQUIRED_STEPS.map((name) => [name, []]))
+
+  for (const step of steps) {
+    if (!step || typeof step !== 'object' || typeof step.name !== 'string' || !requiredSet.has(step.name)) {
+      errors.push(`出現未知或格式錯誤的步驟：${String(step?.name ?? '(無名稱)')}`)
+      continue
+    }
+    grouped.get(step.name).push(step)
+  }
+
   const stepResults = REQUIRED_STEPS.map((name) => {
-    const step = steps.find((s) => s && s.name === name)
-    if (!step) {
+    const matches = grouped.get(name)
+    if (matches.length === 0) {
       errors.push(`缺少必要步驟：${name}`)
       return { name, status: 'missing', detail: '未回報' }
     }
-    if (step.status !== 'pass') {
-      errors.push(`步驟失敗：${name}（${step.status}）— ${step.detail ?? '無說明'}`)
+    if (matches.length > 1) {
+      errors.push(`步驟重複出現（${matches.length} 次）：${name}`)
     }
+    for (const m of matches) {
+      if (m.status !== 'pass') {
+        errors.push(`步驟失敗：${name}（${m.status}）— ${m.detail ?? '無說明'}`)
+      }
+    }
+    const representative = matches.find((m) => m.status !== 'pass') ?? matches[0]
     return {
       name,
-      status: step.status,
-      detail: step.detail ?? '',
-      screenshot: step.screenshot ?? '',
+      status: representative.status,
+      detail: representative.detail ?? '',
+      screenshot: representative.screenshot ?? '',
     }
   })
 
@@ -71,22 +115,58 @@ export function verifyStructuredOutput(rawResult) {
   }
 }
 
-function buildCleanupInstructions(booking, targetDate) {
-  const roomName = booking.room?.name ?? '(未知會議室)'
-  return [
-    '偵測到尚未取消的冒煙預約，請手動清理：',
-    `- 預約 Id：${booking.id}`,
-    `- Subject：${booking.subject}`,
-    `- 會議室：${roomName}`,
-    `- 目前狀態：${booking.status}`,
-    `- 時段：${targetDate} 10:00–11:00（Asia/Taipei）`,
+/**
+ * 檢查預期截圖檔案是否存在且非空。
+ */
+export function verifyScreenshots(screenshotsDir) {
+  const errors = []
+  const files = REQUIRED_SCREENSHOTS.map((filename) => {
+    const fullPath = path.join(screenshotsDir, filename)
+    if (!fs.existsSync(fullPath)) {
+      errors.push(`缺少截圖檔案：${filename}`)
+      return { name: filename, ok: false, size: 0 }
+    }
+    const stat = fs.statSync(fullPath)
+    if (!stat.isFile() || stat.size === 0) {
+      errors.push(`截圖檔案為空或不是一般檔案：${filename}`)
+      return { name: filename, ok: false, size: stat.size }
+    }
+    return { name: filename, ok: true, size: stat.size }
+  })
+  return { ok: errors.length === 0, errors, files }
+}
+
+function buildCleanupInstructions(uncancelledBookings, targetDate) {
+  const lines = ['偵測到尚未取消的冒煙預約，請手動清理：']
+  for (const booking of uncancelledBookings) {
+    const roomName = booking.room?.name ?? '(未知會議室)'
+    lines.push(
+      `- 預約 Id：${booking.id}｜Subject：${booking.subject}｜會議室：${roomName}｜目前狀態：${booking.status}｜時段：${targetDate} 10:00–11:00（Asia/Taipei）`,
+    )
+  }
+  lines.push(
     '清理方式：以公開 Employee 帳號（或 Admin）登入前端，到「我的預約」或該會議室的「看時程」搜尋 [smoke] 前綴，若仍為「已預約（confirmed）」請點擊「取消」並確認。',
-    `依據 ADR 0003，若未手動取消，這筆預約會維持佔用到 ${targetDate} 10:15（Asia/Taipei），之後才由未報到釋放（No-show Release）自動釋放。`,
-  ].join('\n')
+    `依據 ADR 0003，若未手動取消，上述預約會維持佔用到 ${targetDate} 10:15（Asia/Taipei），之後才由未報到釋放（No-show Release）自動釋放。`,
+  )
+  return lines.join('\n')
 }
 
 function trimTrailingSlash(url) {
   return String(url ?? '').replace(/\/+$/, '')
+}
+
+function validateApiBaseUrl(apiBaseUrl) {
+  let parsed
+  try {
+    parsed = new URL(apiBaseUrl)
+  } catch {
+    return { ok: false, error: `SMOKE_API_BASE_URL 不是合法網址：${apiBaseUrl}` }
+  }
+  const isLocalHost = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1'
+  if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocalHost)) {
+    return { ok: false, error: 'SMOKE_API_BASE_URL 必須使用 https://（僅 localhost 與 127.0.0.1 允許 http://）' }
+  }
+  return { ok: true, baseUrl: trimTrailingSlash(apiBaseUrl) }
 }
 
 /**
@@ -100,31 +180,32 @@ export async function verifyBookingViaApi({
   expectedSubject,
   targetDate,
   fetchImpl = fetch,
-  maxPages = DEFAULT_MAX_PAGES,
 }) {
+  const fail = (errors, bookings = [], cleanupInstructions = null) => ({
+    ok: false,
+    booking: bookings[0] ?? null,
+    bookings,
+    errors,
+    cleanupInstructions,
+  })
+
   if (!apiBaseUrl || !email || !password) {
-    return {
-      ok: false,
-      booking: null,
-      errors: ['缺少 API 驗證所需的環境變數（SMOKE_API_BASE_URL、SMOKE_EMPLOYEE_EMAIL、SMOKE_EMPLOYEE_PASSWORD）'],
-      cleanupInstructions: null,
-    }
+    return fail(['缺少 API 驗證所需的環境變數（SMOKE_API_BASE_URL、SMOKE_EMPLOYEE_EMAIL、SMOKE_EMPLOYEE_PASSWORD）'])
   }
+
+  const urlCheck = validateApiBaseUrl(apiBaseUrl)
+  if (!urlCheck.ok) {
+    return fail([urlCheck.error])
+  }
+  const { baseUrl } = urlCheck
 
   let startMs
   let endMs
   try {
     ;({ startMs, endMs } = expectedTaipeiPeriodUtcMs(targetDate))
   } catch (err) {
-    return {
-      ok: false,
-      booking: null,
-      errors: [err.message],
-      cleanupInstructions: null,
-    }
+    return fail([err.message])
   }
-
-  const baseUrl = trimTrailingSlash(apiBaseUrl)
 
   let accessToken
   try {
@@ -134,36 +215,21 @@ export async function verifyBookingViaApi({
       body: JSON.stringify({ email, password }),
     })
     if (!loginRes.ok) {
-      return {
-        ok: false,
-        booking: null,
-        errors: [`API 登入失敗（HTTP ${loginRes.status}）`],
-        cleanupInstructions: null,
-      }
+      return fail([`API 登入失敗（HTTP ${loginRes.status}）`])
     }
     const loginData = await loginRes.json()
     accessToken = loginData?.accessToken
     if (typeof accessToken !== 'string' || !accessToken) {
-      return {
-        ok: false,
-        booking: null,
-        errors: ['API 登入回應缺少 accessToken'],
-        cleanupInstructions: null,
-      }
+      return fail(['API 登入回應缺少 accessToken'])
     }
   } catch {
-    return {
-      ok: false,
-      booking: null,
-      errors: ['呼叫 POST /auth/login 時發生網路或回應解析錯誤'],
-      cleanupInstructions: null,
-    }
+    return fail(['呼叫 POST /auth/login 時發生網路或回應解析錯誤'])
   }
 
-  let matchedBooking = null
+  const matchedBookings = []
   let hitPageCap = false
 
-  for (let page = 1; page <= maxPages; page += 1) {
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
     let data
     try {
       const res = await fetchImpl(
@@ -174,81 +240,74 @@ export async function verifyBookingViaApi({
         },
       )
       if (!res.ok) {
-        return {
-          ok: false,
-          booking: null,
-          errors: [`查詢 GET /bookings/mine（第 ${page} 頁）失敗（HTTP ${res.status}）`],
-          cleanupInstructions: null,
-        }
+        return fail([`查詢 GET /bookings/mine（第 ${page} 頁）失敗（HTTP ${res.status}）`])
       }
       data = await res.json()
     } catch {
-      return {
-        ok: false,
-        booking: null,
-        errors: [`呼叫 GET /bookings/mine（第 ${page} 頁）時發生網路或回應解析錯誤`],
-        cleanupInstructions: null,
-      }
+      return fail([`呼叫 GET /bookings/mine（第 ${page} 頁）時發生網路或回應解析錯誤`])
     }
 
     const items = Array.isArray(data?.items) ? data.items : []
-    const found = items.find((item) => {
+    const found = items.filter((item) => {
       if (!item || item.subject !== expectedSubject) return false
       return Date.parse(item.start) === startMs && Date.parse(item.end) === endMs
     })
 
-    if (found) {
-      matchedBooking = found
-      break
-    }
+    matchedBookings.push(...found)
 
     if (!data?.hasNextPage) {
       break
     }
 
-    if (page === maxPages) {
+    if (page === MAX_PAGES) {
       hitPageCap = true
     }
   }
 
-  if (!matchedBooking) {
+  if (matchedBookings.length === 0) {
     const errors = [
       `API 找不到符合 Subject「${expectedSubject}」且時段為 ${targetDate} 10:00–11:00（Asia/Taipei）的預約`,
     ]
     if (hitPageCap) {
-      errors.push(`已達分頁上限（${maxPages} 頁），未繼續往下查詢`)
+      errors.push(`已達分頁上限（${MAX_PAGES} 頁），未繼續往下查詢`)
     }
-    return {
-      ok: false,
-      booking: null,
-      errors,
-      cleanupInstructions: null,
-    }
+    return fail(errors)
   }
 
-  const isCancelled = matchedBooking.status === 'cancelled' && matchedBooking.cancellation != null
-  if (!isCancelled) {
-    const reason = matchedBooking.status !== 'cancelled'
-      ? `API 顯示該預約狀態為「${matchedBooking.status}」，尚未取消`
-      : 'API 顯示該預約狀態為 cancelled，但缺少 cancellation 紀錄'
-    return {
-      ok: false,
-      booking: matchedBooking,
-      errors: [reason],
-      cleanupInstructions: buildCleanupInstructions(matchedBooking, targetDate),
-    }
+  const uncancelledBookings = matchedBookings.filter(
+    (booking) => !(booking.status === 'cancelled' && booking.cancellation != null),
+  )
+  if (uncancelledBookings.length > 0) {
+    const errors = uncancelledBookings.map((booking) => (
+      booking.status !== 'cancelled'
+        ? `API 顯示預約（${booking.id}）狀態為「${booking.status}」，尚未取消`
+        : `API 顯示預約（${booking.id}）狀態為 cancelled，但缺少 cancellation 紀錄`
+    ))
+    return fail(
+      errors,
+      matchedBookings,
+      buildCleanupInstructions(uncancelledBookings, targetDate),
+    )
+  }
+
+  if (hitPageCap) {
+    return fail(
+      [`已達分頁上限（${MAX_PAGES} 頁），無法保證所有符合條件的預約都已檢查`],
+      matchedBookings,
+    )
   }
 
   return {
     ok: true,
-    booking: matchedBooking,
+    booking: matchedBookings[0],
+    bookings: matchedBookings,
     errors: [],
     cleanupInstructions: null,
   }
 }
 
 /**
- * 同時檢查結構化結果與 API 真實狀態；兩者皆通過才算冒煙通過。
+ * 同時檢查結構化結果、API 真實狀態與（若有提供）截圖檔案；全部通過才算冒煙通過。
  */
 export async function verifySmokeRun({
   rawResult,
@@ -257,10 +316,10 @@ export async function verifySmokeRun({
   password,
   expectedSubject,
   targetDate,
+  screenshotsDir,
   fetchImpl = fetch,
-  maxPages = DEFAULT_MAX_PAGES,
 }) {
-  const structured = verifyStructuredOutput(rawResult)
+  const structured = verifyStructuredOutput(rawResult, { expectedSubject, targetDate })
   const api = await verifyBookingViaApi({
     apiBaseUrl,
     email,
@@ -268,13 +327,14 @@ export async function verifySmokeRun({
     expectedSubject,
     targetDate,
     fetchImpl,
-    maxPages,
   })
+  const screenshots = screenshotsDir ? verifyScreenshots(screenshotsDir) : null
 
   return {
-    ok: structured.ok && api.ok,
+    ok: structured.ok && api.ok && (screenshots === null || screenshots.ok),
     structured,
     api,
+    screenshots,
   }
 }
 
@@ -337,6 +397,7 @@ async function runCli() {
     password: process.env.SMOKE_EMPLOYEE_PASSWORD,
     expectedSubject,
     targetDate,
+    screenshotsDir,
   })
 
   console.log('=== 冒煙結果 ===')
@@ -375,13 +436,18 @@ async function runCli() {
 
   if (screenshotsDir) {
     console.log(`截圖目錄：${screenshotsDir}`)
+    if (verification.screenshots && !verification.screenshots.ok) {
+      for (const msg of verification.screenshots.errors) {
+        console.error(`錯誤（截圖檢查）：${msg}`)
+      }
+    }
   }
   if (rawResult?.total_cost_usd !== undefined) {
     console.log(`預估花費（total_cost_usd）：${rawResult.total_cost_usd}`)
   }
 
   if (!verification.ok) {
-    console.error('結果：未通過（必須同時通過結構化結果與 API 驗證）')
+    console.error('結果：未通過（必須同時通過結構化結果、API 驗證與截圖檢查）')
     process.exit(1)
   }
   console.log('結果：通過（已由 API 確認建立並取消；請仍由人目視檢查截圖）')

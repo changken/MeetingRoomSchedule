@@ -62,7 +62,7 @@
 - **日期仍由腳本決定**：即使瀏覽器時區已設為 `Asia/Taipei`，目標日期仍由 `run.sh` 以 `node`（`Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' })` + UTC 日曆加一天）算好再代入 `{{TARGET_DATE}}`，不讓 LLM 自行推算「明天」。
 - **實測注意事項（Caveats）**：
   1. `--output-dir` / `outputDir` 只影響**未指定檔名**的自動輸出檔；`browser_take_screenshot` 若指定相對檔名，會以 workspace 根目錄解析。因此本 playbook 在截圖步驟一律指定 `{{SCREENSHOT_DIR}}` 底下的完整路徑。
-  2. `@playwright/mcp@0.0.88` 綁定特定 Chromium revision（本機檢查時預期 `chromium_headless_shell-1259`）；若本機尚未安裝，第一次執行前需先跑一次 `npx -y @playwright/mcp@latest install-browser chromium`。
+  2. `@playwright/mcp@0.0.88` 綁定特定 Chromium revision（本機檢查時預期 `chromium_headless_shell-1259`）；若本機尚未安裝，第一次執行前需先跑一次 `npx -y @playwright/mcp@0.0.88 install-browser chromium`。本腳本明確釘選版本 `0.0.88`（不使用 `@latest`），以對應已稽核的工具允許清單並避免繞過 pnpm 的 `minimumReleaseAge` 載入未審查的新版本。
   3. MCP `tools/list` 實測回傳 25 個預設工具；`run.sh` 的 `--allowedTools` 僅開放其中 10 個安全瀏覽器操作工具，明確排除 `browser_run_code_unsafe`、`browser_evaluate`、`browser_file_upload`、`browser_drop` 等高風險工具（註：`0.0.88` 中僅有 `browser_run_code_unsafe`，沒有 `browser_run_code` 或 `browser_install`）。
 
 ---
@@ -71,7 +71,7 @@
 
 ```bash
 # 首次若尚未安裝 Playwright Chromium，先執行：
-npx -y @playwright/mcp@latest install-browser chromium
+npx -y @playwright/mcp@0.0.88 install-browser chromium
 
 # 不需任何憑證即可預覽代入後的 prompt 與 mcp-config
 bash web/smoke/run.sh --dry-run

@@ -38,12 +38,25 @@ is_windows_shell() {
 TARGET_URL="${SMOKE_FRONTEND_URL:-https://meeting-room-web.pp24513.workers.dev}"
 DEMO_ACCOUNT="${SMOKE_DEMO_ACCOUNT:-員工（Alice）}"
 
-# 防止誤用 Admin 示範帳號執行冒煙
-if node -e 'const s = process.argv[1]; process.exit(/管理員|admin/i.test(s) ? 1 : 0)' "$DEMO_ACCOUNT"; then
+# 僅允許 web/src/demo/accounts.ts 列出的公開 Employee 示範帳號（白名單），避免誤用 Admin 或無身分帳號
+if node -e '
+  const allowed = new Set(["員工（Alice）", "員工（Bob）", "員工（Carol）"]);
+  process.exit(allowed.has(process.argv[1]) ? 0 : 1);
+' "$DEMO_ACCOUNT"; then
   :
 else
-  echo "錯誤：SMOKE_DEMO_ACCOUNT 不可使用管理員（Admin）帳號：$DEMO_ACCOUNT" >&2
+  echo "錯誤：SMOKE_DEMO_ACCOUNT 僅允許員工（Alice）、員工（Bob）、員工（Carol），收到：$DEMO_ACCOUNT" >&2
   exit 2
+fi
+
+# 防止在 API 驗證環境變數中誤用 Admin 示範帳號 email（比對 web/src/demo/accounts.ts，不分大小寫）
+if [[ -n "${SMOKE_EMPLOYEE_EMAIL:-}" ]]; then
+  if node -e 'process.exit(process.argv[1].trim().toLowerCase() === "dave@changken.net" ? 1 : 0)' "$SMOKE_EMPLOYEE_EMAIL"; then
+    :
+  else
+    echo "錯誤：SMOKE_EMPLOYEE_EMAIL 不可使用管理員（Admin）帳號：$SMOKE_EMPLOYEE_EMAIL" >&2
+    exit 2
+  fi
 fi
 
 # 非 dry-run 模式下，先確認 API 驗證所需的環境變數皆已設定，避免建立預約後才發現無法驗證
@@ -59,22 +72,23 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
   fi
 fi
 
+SCRIPT_DIR_NATIVE="$(to_native_path "$SCRIPT_DIR")"
+VERIFY_SCRIPT_PATH="$SCRIPT_DIR_NATIVE/verify.mjs"
+
 # 計算並驗證 Asia/Taipei 目標日期（預設為台北時間的明天，不讓 LLM 自行推算）
 if [[ -n "${SMOKE_TARGET_DATE:-}" ]]; then
   TARGET_DATE="$(node -e '
-    const input = process.argv[1];
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(input)) {
-      console.error(`錯誤：SMOKE_TARGET_DATE 格式必須為 YYYY-MM-DD，收到：${input}`);
-      process.exit(1);
-    }
-    const [y, m, d] = input.split("-").map(Number);
-    const dt = new Date(Date.UTC(y, m - 1, d));
-    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() + 1 !== m || dt.getUTCDate() !== d) {
-      console.error(`錯誤：SMOKE_TARGET_DATE 不是合法的日曆日期：${input}`);
-      process.exit(1);
-    }
-    console.log(input);
-  ' "$SMOKE_TARGET_DATE")"
+    const { pathToFileURL } = require("node:url");
+    // 將日期放在 argv[1]、verify.mjs 路徑放在 argv[2]，避免 verify.mjs 的 isMain 誤判
+    const [input, verifyPath] = process.argv.slice(1);
+    import(pathToFileURL(verifyPath).href).then(({ isValidCalendarDate }) => {
+      if (!isValidCalendarDate(input)) {
+        console.error(`錯誤：SMOKE_TARGET_DATE 必須為合法的 YYYY-MM-DD 日曆日期，收到：${input}`);
+        process.exit(1);
+      }
+      console.log(input);
+    });
+  ' "$SMOKE_TARGET_DATE" "$VERIFY_SCRIPT_PATH")"
 else
   TARGET_DATE="$(node -e '
     const todayTaipei = new Intl.DateTimeFormat("en-CA", {
@@ -103,7 +117,6 @@ RUN_DIR="$SCRIPT_DIR/output/$RUN_ID"
 SCREENSHOT_DIR="$RUN_DIR/screenshots"
 mkdir -p "$SCREENSHOT_DIR"
 
-SCRIPT_DIR_NATIVE="$(to_native_path "$SCRIPT_DIR")"
 RUN_DIR_NATIVE="$(to_native_path "$RUN_DIR")"
 SCREENSHOT_DIR_NATIVE="$(to_native_path "$SCREENSHOT_DIR")"
 
@@ -119,15 +132,24 @@ STDERR_PATH="$RUN_DIR_NATIVE/stderr.log"
 USE_CMD_WRAPPER=0
 if is_windows_shell; then
   USE_CMD_WRAPPER=1
+  # 防止路徑含 cmd.exe 特殊字元造成指令注入或解析錯誤
+  for win_path in "$PW_CONFIG_PATH" "$SCREENSHOT_DIR_NATIVE"; do
+    if node -e 'process.exit(/[&|<>^%!]/.test(process.argv[1]) ? 1 : 0)' "$win_path"; then
+      :
+    else
+      echo "錯誤：Windows 路徑包含 cmd.exe 不安全的字元（& | < > ^ % !）：$win_path" >&2
+      exit 2
+    fi
+  done
 fi
 
-# 產生含絕對路徑的 mcp-config.json
+# 產生含絕對路徑的 mcp-config.json（釘選已稽核的 @playwright/mcp@0.0.88）
 node -e '
   const fs = require("fs");
   const [outPath, pwConfig, outDir, useCmd] = process.argv.slice(1);
   const pwArgs = [
     "-y",
-    "@playwright/mcp@latest",
+    "@playwright/mcp@0.0.88",
     "--headless",
     "--isolated",
     "--output-dir",
@@ -204,7 +226,8 @@ if [[ -n "${SMOKE_MAX_BUDGET_USD:-}" ]]; then
 fi
 
 # 不使用 claude 結束碼判斷成敗（agent 認定步驟失敗時結束碼仍可能為 0）
-claude "${CLAUDE_ARGS[@]}" < "$RUN_DIR/prompt.md" > "$RUN_DIR/raw-result.json" 2> "$RUN_DIR/stderr.log" || true
+# 清除 API 驗證用環境變數，避免外洩至 claude 與 Playwright MCP 子程序
+env -u SMOKE_EMPLOYEE_PASSWORD -u SMOKE_EMPLOYEE_EMAIL -u SMOKE_API_BASE_URL claude "${CLAUDE_ARGS[@]}" < "$RUN_DIR/prompt.md" > "$RUN_DIR/raw-result.json" 2> "$RUN_DIR/stderr.log" || true
 
 # 交由 verify.mjs 同時驗證結構化結果與後端 API（憑證僅透過環境變數讀取，不經命令列傳遞）
 node "$SCRIPT_DIR_NATIVE/verify.mjs" \

@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Request, type Route } from '@playwright/test'
+import type { components } from '../src/api/schema'
 import {
-  buildCreatedBooking,
-  fulfillJson,
+  fulfillProblem,
   MOCK_ACCESS_TOKEN,
   mockRooms,
   setupMocks,
@@ -41,20 +41,24 @@ async function searchAvailableRoomAndOpenBooking(page: Page, mocks: MockContext)
 
 test.describe('建立預約主流程（mock）', () => {
   let mocks: MockContext
-  let createBookingHandler: ((route: Route, request: Request) => Promise<void>) | null
+  let createBookingHandler:
+    | ((
+        route: Route,
+        request: Request,
+        body: components['schemas']['CreateBookingRequest'],
+      ) => Promise<boolean | void>)
+    | null
 
   test.beforeEach(async ({ page }) => {
     createBookingHandler = null
     // 2026-11-19 08:00（台北時間，週四）；隔天 2026-11-20 週五一定開放
     await page.clock.install({ time: new Date('2026-11-19T00:00:00Z') })
     mocks = await setupMocks(page, {
-      onCreateBooking: async (route, request) => {
-        if (createBookingHandler) {
-          await createBookingHandler(route, request)
-          return
+      onCreateBooking: async (route, request, body) => {
+        if (!createBookingHandler) {
+          return false
         }
-        const body = request.postDataJSON()
-        await fulfillJson(route, buildCreatedBooking(body), 201)
+        return createBookingHandler(route, request, body)
       },
     })
   })
@@ -93,9 +97,12 @@ test.describe('建立預約主流程（mock）', () => {
 
   test('建立預約遇到 409 時顯示擋住的預約且保留表單內容', async ({ page }) => {
     createBookingHandler = async (route) => {
-      await fulfillJson(
+      await fulfillProblem(
         route,
         {
+          type: 'https://tools.ietf.org/html/rfc7231#section-6.5.8',
+          title: 'Bookings.Overlap',
+          status: 409,
           detail: '該時段已被預約',
           conflictingBooking: {
             id: '55555555-5555-5555-5555-555555555501',
@@ -136,14 +143,13 @@ test.describe('建立預約主流程（mock）', () => {
 
   test('送出失敗後重試帶同一把 Idempotency-Key', async ({ page }) => {
     let attempt = 0
-    createBookingHandler = async (route, request) => {
+    createBookingHandler = async (route) => {
       attempt += 1
       if (attempt === 1) {
         await route.abort('failed')
         return
       }
-      const body = request.postDataJSON()
-      await fulfillJson(route, buildCreatedBooking(body), 201)
+      return false
     }
 
     await loginAsAlice(page)
@@ -169,11 +175,16 @@ test.describe('建立預約主流程（mock）', () => {
     const held = new Promise<void>((resolve) => {
       release = resolve
     })
+    let inFlightCount = 0
 
-    createBookingHandler = async (route, request) => {
-      await held
-      const body = request.postDataJSON()
-      await fulfillJson(route, buildCreatedBooking(body), 201)
+    createBookingHandler = async () => {
+      inFlightCount += 1
+      try {
+        await held
+        return false
+      } finally {
+        inFlightCount -= 1
+      }
     }
 
     await loginAsAlice(page)
@@ -185,10 +196,14 @@ test.describe('建立預約主流程（mock）', () => {
 
     await expect(submitButton).toBeDisabled()
     await expect(submitButton).toHaveText('送出中…')
+    await expect.poll(() => inFlightCount).toBe(1)
 
     // 送出中再次觸發表單送出，不應產生第二筆請求
     await page.locator('form').dispatchEvent('submit')
-    await page.waitForTimeout(100)
+    await expect(submitButton).toBeDisabled()
+    await expect(submitButton).toHaveText('送出中…')
+    expect(inFlightCount).toBe(1)
+    expect(mocks.createBookingRequests).toHaveLength(1)
 
     release()
     await expect(page.getByTestId('created')).toBeVisible()

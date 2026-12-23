@@ -77,6 +77,9 @@ jobs:
       - name: Test
         run: pnpm test
 
+      - name: Smoke verifier tests
+        run: pnpm test:smoke
+
       - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
 

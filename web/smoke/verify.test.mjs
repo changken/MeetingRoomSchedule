@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { describe, it } from 'node:test'
-import { verifySmokeRun } from './verify.mjs'
+import { REQUIRED_SCREENSHOTS, verifySmokeRun } from './verify.mjs'
 
 const TARGET_DATE = '2026-12-24'
 const SUBJECT = '[smoke] 20261223T070000Z-abc123'
@@ -54,16 +57,13 @@ function makeBooking(overrides = {}) {
   }
 }
 
-function createMockFetch({ pages = [[makeBooking()]], loginStatus = 200 } = {}) {
+function createMockFetch({ pages = [[makeBooking()]] } = {}) {
   const calls = []
   const fetchImpl = async (url, init = {}) => {
     calls.push({ url: String(url), init })
     const parsedUrl = new URL(url)
 
     if (parsedUrl.pathname === '/auth/login' && init.method === 'POST') {
-      if (loginStatus !== 200) {
-        return new Response(JSON.stringify({ detail: '帳號或密碼錯誤' }), { status: loginStatus })
-      }
       return new Response(JSON.stringify({ accessToken: TOKEN, expiresIn: 3600 }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
@@ -272,5 +272,158 @@ describe('verifySmokeRun', () => {
 
     assert.equal(result.ok, true)
     assert.equal(result.api.ok, true)
+  })
+
+  it('重複步驟、未知步驟、is_error 或 subject/targetDate 不符時失敗', async () => {
+    const { fetchImpl } = createMockFetch()
+
+    const duplicateSteps = makeStructuredOutput({
+      steps: [
+        { name: 'login', status: 'pass', detail: 'ok', screenshot: '01.png' },
+        { name: 'login', status: 'fail', detail: '第二次登入失敗', screenshot: '01b.png' },
+        { name: 'search_available_rooms', status: 'pass', detail: 'ok', screenshot: '02.png' },
+        { name: 'create_booking', status: 'pass', detail: 'ok', screenshot: '03.png' },
+        { name: 'cancel_booking', status: 'pass', detail: 'ok', screenshot: '04.png' },
+      ],
+    })
+    const dupRes = await verifySmokeRun({
+      rawResult: makeRawResult(duplicateSteps),
+      apiBaseUrl: API_BASE_URL,
+      email: EMAIL,
+      password: PASSWORD,
+      expectedSubject: SUBJECT,
+      targetDate: TARGET_DATE,
+      fetchImpl,
+    })
+    assert.equal(dupRes.ok, false)
+    assert.match(dupRes.structured.errors.join('\n'), /重複/)
+    assert.match(dupRes.structured.errors.join('\n'), /第二次登入失敗/)
+
+    const mismatchRes = await verifySmokeRun({
+      rawResult: {
+        ...makeRawResult(makeStructuredOutput({ bookingSubject: '[smoke] wrong', targetDate: '2026-12-25' })),
+        is_error: true,
+      },
+      apiBaseUrl: API_BASE_URL,
+      email: EMAIL,
+      password: PASSWORD,
+      expectedSubject: SUBJECT,
+      targetDate: TARGET_DATE,
+      fetchImpl,
+    })
+    assert.equal(mismatchRes.ok, false)
+    assert.match(mismatchRes.structured.errors.join('\n'), /is_error/)
+    assert.match(mismatchRes.structured.errors.join('\n'), /bookingSubject/)
+    assert.match(mismatchRes.structured.errors.join('\n'), /targetDate/)
+  })
+
+  it('同主題同時段有兩筆（一筆已取消、一筆仍為 confirmed）時失敗並輸出未取消那筆的清理指示', async () => {
+    const cancelledId = 'cancelled-1111-2222-3333-444455556666'
+    const activeId = 'active-1111-2222-3333-444455556666'
+    const { fetchImpl } = createMockFetch({
+      pages: [
+        [makeBooking({ id: cancelledId, status: 'cancelled' })],
+        [makeBooking({ id: activeId, status: 'confirmed', cancellation: null })],
+      ],
+    })
+    const result = await verifySmokeRun({
+      rawResult: makeRawResult(makeStructuredOutput()),
+      apiBaseUrl: API_BASE_URL,
+      email: EMAIL,
+      password: PASSWORD,
+      expectedSubject: SUBJECT,
+      targetDate: TARGET_DATE,
+      fetchImpl,
+    })
+
+    assert.equal(result.ok, false)
+    assert.equal(result.api.ok, false)
+    assert.equal(result.api.bookings.length, 2)
+    assert.ok(result.api.cleanupInstructions)
+    assert.ok(result.api.cleanupInstructions.includes(activeId))
+    assert.equal(result.api.cleanupInstructions.includes(cancelledId), false)
+  })
+
+  it('非 localhost 使用 http:// 時拒絕驗證，localhost/127.0.0.1 允許', async () => {
+    const { fetchImpl, calls } = createMockFetch()
+    const badRes = await verifySmokeRun({
+      rawResult: makeRawResult(makeStructuredOutput()),
+      apiBaseUrl: 'http://api.example.test',
+      email: EMAIL,
+      password: PASSWORD,
+      expectedSubject: SUBJECT,
+      targetDate: TARGET_DATE,
+      fetchImpl,
+    })
+    assert.equal(badRes.ok, false)
+    assert.equal(badRes.api.ok, false)
+    assert.match(badRes.api.errors.join('\n'), /https:\/\//)
+    assert.equal(calls.length, 0)
+
+    const localRes = await verifySmokeRun({
+      rawResult: makeRawResult(makeStructuredOutput()),
+      apiBaseUrl: 'http://127.0.0.1:5000',
+      email: EMAIL,
+      password: PASSWORD,
+      expectedSubject: SUBJECT,
+      targetDate: TARGET_DATE,
+      fetchImpl,
+    })
+    assert.equal(localRes.ok, true)
+    assert.equal(localRes.api.ok, true)
+  })
+
+  it('缺少或空檔案截圖時失敗；四張皆非空時通過', async () => {
+    const { fetchImpl } = createMockFetch()
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-verify-'))
+    try {
+      for (const name of REQUIRED_SCREENSHOTS.slice(0, 3)) {
+        fs.writeFileSync(path.join(tmpDir, name), 'png-bytes')
+      }
+      const missingRes = await verifySmokeRun({
+        rawResult: makeRawResult(makeStructuredOutput()),
+        apiBaseUrl: API_BASE_URL,
+        email: EMAIL,
+        password: PASSWORD,
+        expectedSubject: SUBJECT,
+        targetDate: TARGET_DATE,
+        screenshotsDir: tmpDir,
+        fetchImpl,
+      })
+      assert.equal(missingRes.ok, false)
+      assert.equal(missingRes.screenshots.ok, false)
+      assert.match(missingRes.screenshots.errors.join('\n'), /04-booking-cancelled\.png/)
+
+      fs.writeFileSync(path.join(tmpDir, REQUIRED_SCREENSHOTS[3]), '')
+      const emptyRes = await verifySmokeRun({
+        rawResult: makeRawResult(makeStructuredOutput()),
+        apiBaseUrl: API_BASE_URL,
+        email: EMAIL,
+        password: PASSWORD,
+        expectedSubject: SUBJECT,
+        targetDate: TARGET_DATE,
+        screenshotsDir: tmpDir,
+        fetchImpl,
+      })
+      assert.equal(emptyRes.ok, false)
+      assert.equal(emptyRes.screenshots.ok, false)
+      assert.match(emptyRes.screenshots.errors.join('\n'), /04-booking-cancelled\.png/)
+
+      fs.writeFileSync(path.join(tmpDir, REQUIRED_SCREENSHOTS[3]), 'png-bytes')
+      const okRes = await verifySmokeRun({
+        rawResult: makeRawResult(makeStructuredOutput()),
+        apiBaseUrl: API_BASE_URL,
+        email: EMAIL,
+        password: PASSWORD,
+        expectedSubject: SUBJECT,
+        targetDate: TARGET_DATE,
+        screenshotsDir: tmpDir,
+        fetchImpl,
+      })
+      assert.equal(okRes.ok, true)
+      assert.equal(okRes.screenshots.ok, true)
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+    }
   })
 })

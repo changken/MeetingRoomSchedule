@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "lint": "eslint src",
     "test": "vitest run",
+    "test:smoke": "node --test smoke/verify.test.mjs",
     "test:e2e": "playwright test",
     "gen:api": "openapi-typescript http://localhost:5000/openapi/v1.json -o src/api/schema.d.ts"
   },

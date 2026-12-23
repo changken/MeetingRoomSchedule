@@ -77,6 +77,19 @@ jobs:
       - name: Test
         run: pnpm test
 
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: E2E
+        run: pnpm test:e2e
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: web/playwright-report/
+          retention-days: 7
+
   # 判斷這次 push 有沒有動到 web/ 以外的檔案。只改前端時不重建 API image、
   # 也不部署 API（不會重啟 replica）。before 不存在（新分支、force push）時一律視為有變動
   changes:

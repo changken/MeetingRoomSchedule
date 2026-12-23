@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# 唯讀 browser agent 冒煙 PoC 啟動腳本（#94）
+# browser agent 冒煙 PoC 啟動腳本（#95，含建立與取消）
 # 使用本機既有的 claude 登入狀態（不傳 --bare），只開放安全的 Playwright MCP 瀏覽器工具。
+# 結束後由外部 verify.mjs 檢查結構化結果並查詢後端 API 確認建立與取消。
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DRY_RUN=0
@@ -37,12 +38,25 @@ is_windows_shell() {
 TARGET_URL="${SMOKE_FRONTEND_URL:-https://meeting-room-web.pp24513.workers.dev}"
 DEMO_ACCOUNT="${SMOKE_DEMO_ACCOUNT:-員工（Alice）}"
 
-# 防止誤用 Admin 示範帳號執行唯讀冒煙
+# 防止誤用 Admin 示範帳號執行冒煙
 if node -e 'const s = process.argv[1]; process.exit(/管理員|admin/i.test(s) ? 1 : 0)' "$DEMO_ACCOUNT"; then
   :
 else
   echo "錯誤：SMOKE_DEMO_ACCOUNT 不可使用管理員（Admin）帳號：$DEMO_ACCOUNT" >&2
   exit 2
+fi
+
+# 非 dry-run 模式下，先確認 API 驗證所需的環境變數皆已設定，避免建立預約後才發現無法驗證
+if [[ "$DRY_RUN" -eq 0 ]]; then
+  MISSING_VARS=()
+  [[ -n "${SMOKE_API_BASE_URL:-}" ]] || MISSING_VARS+=("SMOKE_API_BASE_URL")
+  [[ -n "${SMOKE_EMPLOYEE_EMAIL:-}" ]] || MISSING_VARS+=("SMOKE_EMPLOYEE_EMAIL")
+  [[ -n "${SMOKE_EMPLOYEE_PASSWORD:-}" ]] || MISSING_VARS+=("SMOKE_EMPLOYEE_PASSWORD")
+  if [[ "${#MISSING_VARS[@]}" -gt 0 ]]; then
+    echo "錯誤：非 dry-run 模式缺少必要的環境變數：${MISSING_VARS[*]}" >&2
+    echo "提示：--dry-run 可在不設定憑證的情況下預覽產出的 prompt 與 mcp-config。" >&2
+    exit 2
+  fi
 fi
 
 # 計算並驗證 Asia/Taipei 目標日期（預設為台北時間的明天，不讓 LLM 自行推算）
@@ -83,6 +97,7 @@ RUN_ID="$(node -e '
   const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
   console.log(`${stamp}-${crypto.randomBytes(3).toString("hex")}`);
 ')"
+BOOKING_SUBJECT="[smoke] ${RUN_ID}"
 
 RUN_DIR="$SCRIPT_DIR/output/$RUN_ID"
 SCREENSHOT_DIR="$RUN_DIR/screenshots"
@@ -129,16 +144,17 @@ node -e '
 # 用 node 代入 playbook 佔位符（避免 sed 跳脫與特殊字元問題）
 node -e '
   const fs = require("fs");
-  const [playbookPath, promptPath, runId, targetUrl, demoAccount, targetDate, screenshotDir] = process.argv.slice(1);
+  const [playbookPath, promptPath, runId, targetUrl, demoAccount, targetDate, bookingSubject, screenshotDir] = process.argv.slice(1);
   const template = fs.readFileSync(playbookPath, "utf8");
   const rendered = template
     .replaceAll("{{RUN_ID}}", runId)
     .replaceAll("{{TARGET_URL}}", targetUrl)
     .replaceAll("{{DEMO_ACCOUNT}}", demoAccount)
     .replaceAll("{{TARGET_DATE}}", targetDate)
+    .replaceAll("{{BOOKING_SUBJECT}}", bookingSubject)
     .replaceAll("{{SCREENSHOT_DIR}}", screenshotDir);
   fs.writeFileSync(promptPath, rendered, "utf8");
-' "$PLAYBOOK_PATH" "$PROMPT_PATH" "$RUN_ID" "$TARGET_URL" "$DEMO_ACCOUNT" "$TARGET_DATE" "$SCREENSHOT_DIR_NATIVE"
+' "$PLAYBOOK_PATH" "$PROMPT_PATH" "$RUN_ID" "$TARGET_URL" "$DEMO_ACCOUNT" "$TARGET_DATE" "$BOOKING_SUBJECT" "$SCREENSHOT_DIR_NATIVE"
 
 SCHEMA_JSON="$(node -e '
   const fs = require("fs");
@@ -153,6 +169,10 @@ echo "Run ID:         $RUN_ID"
 echo "Target URL:     $TARGET_URL"
 echo "Demo Account:   $DEMO_ACCOUNT"
 echo "Target Date:    $TARGET_DATE (Asia/Taipei)"
+echo "Subject:        $BOOKING_SUBJECT"
+if [[ -n "${SMOKE_API_BASE_URL:-}" ]]; then
+  echo "API Base URL:   $SMOKE_API_BASE_URL"
+fi
 echo "Screenshots:    $SCREENSHOT_DIR_NATIVE"
 echo "Output Dir:     $RUN_DIR_NATIVE"
 
@@ -186,60 +206,11 @@ fi
 # 不使用 claude 結束碼判斷成敗（agent 認定步驟失敗時結束碼仍可能為 0）
 claude "${CLAUDE_ARGS[@]}" < "$RUN_DIR/prompt.md" > "$RUN_DIR/raw-result.json" 2> "$RUN_DIR/stderr.log" || true
 
-# 解析 raw-result.json（不依賴 jq）
-node -e '
-  const fs = require("fs");
-  const [rawPath, parsedPath, stderrPath, screenshotsDir] = process.argv.slice(1);
-  if (!fs.existsSync(rawPath)) {
-    console.error("失敗：找不到 raw-result.json");
-    process.exit(1);
-  }
-  const rawText = fs.readFileSync(rawPath, "utf8").trim();
-  if (!rawText) {
-    console.error("失敗：raw-result.json 為空");
-    if (fs.existsSync(stderrPath)) {
-      const err = fs.readFileSync(stderrPath, "utf8").trim();
-      if (err) console.error("stderr:\n" + err);
-    }
-    process.exit(1);
-  }
-  let raw;
-  try {
-    raw = JSON.parse(rawText);
-  } catch (e) {
-    console.error("失敗：raw-result.json 不是合法 JSON：" + e.message);
-    process.exit(1);
-  }
-  if (!raw || typeof raw.structured_output !== "object" || raw.structured_output === null) {
-    console.error("失敗：raw-result.json 缺少 structured_output");
-    if (typeof raw?.result === "string" && raw.result) console.error("result:\n" + raw.result);
-    if (raw?.total_cost_usd !== undefined) console.error(`total_cost_usd: ${raw.total_cost_usd}`);
-    process.exit(1);
-  }
-  const out = raw.structured_output;
-  fs.writeFileSync(parsedPath, JSON.stringify(out, null, 2) + "\n", "utf8");
-
-  const requiredSteps = ["login", "search_available_rooms"];
-  const steps = Array.isArray(out.steps) ? out.steps : [];
-  console.log("=== 冒煙結果 ===");
-  console.log(`摘要：${out.summary ?? "(無)"}`);
-  console.log(`可用會議室：${Array.isArray(out.availableRooms) && out.availableRooms.length > 0 ? out.availableRooms.join("、") : "(無)"}`);
-  for (const name of requiredSteps) {
-    const step = steps.find((s) => s && s.name === name);
-    console.log(`- ${name}: ${step ? step.status : "missing"} — ${step ? step.detail : "未回報"}`);
-  }
-  console.log(`截圖目錄：${screenshotsDir}`);
-  if (raw.total_cost_usd !== undefined) {
-    console.log(`預估花費（total_cost_usd）：${raw.total_cost_usd}`);
-  }
-
-  const allPassed = requiredSteps.every((name) => {
-    const step = steps.find((s) => s && s.name === name);
-    return step && step.status === "pass";
-  });
-  if (!allPassed) {
-    console.error("結果：未通過（至少一個必要步驟失敗或缺漏）");
-    process.exit(1);
-  }
-  console.log("結果：通過（請仍由人目視檢查截圖）");
-' "$RAW_RESULT_PATH" "$PARSED_RESULT_PATH" "$STDERR_PATH" "$SCREENSHOT_DIR_NATIVE"
+# 交由 verify.mjs 同時驗證結構化結果與後端 API（憑證僅透過環境變數讀取，不經命令列傳遞）
+node "$SCRIPT_DIR_NATIVE/verify.mjs" \
+  --raw-result "$RAW_RESULT_PATH" \
+  --parsed-result "$PARSED_RESULT_PATH" \
+  --stderr "$STDERR_PATH" \
+  --screenshots-dir "$SCREENSHOT_DIR_NATIVE" \
+  --subject "$BOOKING_SUBJECT" \
+  --target-date "$TARGET_DATE"

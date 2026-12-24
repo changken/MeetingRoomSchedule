@@ -317,6 +317,61 @@ describe('verifySmokeRun', () => {
     assert.match(mismatchRes.structured.errors.join('\n'), /targetDate/)
   })
 
+  it('raw-result.json 標記 is_error 時錯誤訊息包含 terminal_reason 與 result 細節', async () => {
+    const { fetchImpl } = createMockFetch()
+
+    const authErrorRes = await verifySmokeRun({
+      rawResult: {
+        is_error: true,
+        terminal_reason: 'api_error',
+        result: 'Failed to authenticate: OAuth session expired and could not be refreshed',
+        total_cost_usd: 0,
+      },
+      apiBaseUrl: API_BASE_URL,
+      email: EMAIL,
+      password: PASSWORD,
+      expectedSubject: SUBJECT,
+      targetDate: TARGET_DATE,
+      fetchImpl,
+    })
+    assert.equal(authErrorRes.ok, false)
+    assert.equal(authErrorRes.structured.ok, false)
+    const authErrorText = authErrorRes.structured.errors.join('\n')
+    assert.match(authErrorText, /is_error/)
+    assert.match(authErrorText, /api_error/)
+    assert.match(authErrorText, /Failed to authenticate: OAuth session expired and could not be refreshed/)
+
+    const longResultRes = await verifySmokeRun({
+      rawResult: {
+        is_error: true,
+        terminal_reason: 'api_error',
+        result: `line1\n  line2 ${'x'.repeat(350)}`,
+        total_cost_usd: 0,
+      },
+      apiBaseUrl: API_BASE_URL,
+      email: EMAIL,
+      password: PASSWORD,
+      expectedSubject: SUBJECT,
+      targetDate: TARGET_DATE,
+      fetchImpl,
+    })
+    const longErrMsg = longResultRes.structured.errors.find((msg) => msg.includes('is_error')) ?? ''
+    assert.equal(longErrMsg.includes('\n'), false)
+    assert.equal(longErrMsg.includes('…'), true)
+
+    const minimalErrorRes = await verifySmokeRun({
+      rawResult: { is_error: true },
+      apiBaseUrl: API_BASE_URL,
+      email: EMAIL,
+      password: PASSWORD,
+      expectedSubject: SUBJECT,
+      targetDate: TARGET_DATE,
+      fetchImpl,
+    })
+    const minimalErrMsg = minimalErrorRes.structured.errors.find((msg) => msg.includes('is_error')) ?? ''
+    assert.equal(minimalErrMsg, 'raw-result.json 標記 is_error 為 true')
+  })
+
   it('同主題同時段有兩筆（一筆已取消、一筆仍為 confirmed）時失敗並輸出未取消那筆的清理指示', async () => {
     const cancelledId = 'cancelled-1111-2222-3333-444455556666'
     const activeId = 'active-1111-2222-3333-444455556666'

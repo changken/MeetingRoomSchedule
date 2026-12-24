@@ -90,7 +90,14 @@ SMOKE_EMPLOYEE_PASSWORD="<demo-employee-password>" \
 bash web/smoke/run.sh
 ```
 
-`run.sh` 在非 dry-run 模式下，會在呼叫 `claude -p` **之前**就檢查 `SMOKE_API_BASE_URL`、`SMOKE_EMPLOYEE_EMAIL`、`SMOKE_EMPLOYEE_PASSWORD` 是否齊全，避免建立預約後才發現無法進行 API 驗證。
+`run.sh` 在非 dry-run 模式下，會在呼叫 `claude -p` **之前**就檢查 `SMOKE_API_BASE_URL`、`SMOKE_EMPLOYEE_EMAIL`、`SMOKE_EMPLOYEE_PASSWORD` 是否齊全，並透過 `claude auth status --json` 確認目前 shell 的 `claude` CLI 已登入（不會輸出完整 JSON），避免未登入或無法驗證時白跑。
+
+**Windows 注意事項**：在 Windows PowerShell 直接執行 `bash web/smoke/run.sh`，可能會呼叫到 `C:\WINDOWS\system32\bash.exe`（WSL）而不是 Git Bash；兩邊的 `claude` 登入狀態與 Playwright Chromium 快取各自獨立。
+- 若已在 Windows 本機完成 `claude` 登入與 Chromium 安裝，請明確使用 Git Bash 執行：
+  ```powershell
+  & "C:\Program Files\Git\bin\bash.exe" web/smoke/run.sh
+  ```
+- 若希望在 WSL 內執行，請先於 WSL 分別執行 `claude auth login` 與 `npx -y @playwright/mcp@0.0.88 install-browser chromium`。
 
 每次執行的產物會放在 `web/smoke/output/<run-id>/`（已被 `web/.gitignore` 忽略）：
 

@@ -45,13 +45,37 @@ export function expectedTaipeiPeriodUtcMs(targetDate) {
 }
 
 /**
+ * 將 raw-result.json 標記為 is_error 時的 terminal_reason 與 result 整理成單行錯誤訊息。
+ */
+function formatRawErrorMessage(rawResult) {
+  const terminalReason = typeof rawResult?.terminal_reason === 'string'
+    ? rawResult.terminal_reason.trim()
+    : ''
+  let rawDetail = typeof rawResult?.result === 'string'
+    ? rawResult.result.replace(/\s+/g, ' ').trim()
+    : ''
+  if (rawDetail.length > 300) {
+    rawDetail = `${rawDetail.slice(0, 300)}…`
+  }
+
+  let msg = 'raw-result.json 標記 is_error 為 true'
+  if (terminalReason) {
+    msg += `（terminal_reason=${terminalReason}）`
+  }
+  if (rawDetail) {
+    msg += `：${rawDetail}`
+  }
+  return msg
+}
+
+/**
  * 檢查 claude -p 的 JSON 輸出是否包含完整的 structured_output、未標記錯誤、
  * 四個必要步驟各恰好出現一次且皆為 pass，並交叉核對 subject 與 targetDate。
  */
 export function verifyStructuredOutput(rawResult, { expectedSubject, targetDate } = {}) {
   const errors = []
   if (rawResult?.is_error === true) {
-    errors.push('raw-result.json 標記 is_error 為 true')
+    errors.push(formatRawErrorMessage(rawResult))
   }
 
   if (!rawResult || typeof rawResult.structured_output !== 'object' || rawResult.structured_output === null) {
@@ -418,6 +442,13 @@ async function runCli() {
   if (verification.structured.errors.length > 0) {
     for (const msg of verification.structured.errors) {
       console.error(`錯誤（結構化結果）：${msg}`)
+    }
+  }
+  if (rawResult?.is_error === true && stderrPath && fs.existsSync(stderrPath)) {
+    const errText = fs.readFileSync(stderrPath, 'utf8').trim()
+    if (errText) {
+      const snippet = errText.length > 1000 ? `${errText.slice(0, 1000)}…` : errText
+      console.error(`claude stderr（截錄）：\n${snippet}`)
     }
   }
 

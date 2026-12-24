@@ -40,7 +40,7 @@ async function searchAvailableRoomAndOpenBooking(page: Page, mocks: MockContext)
 }
 
 test.describe('建立預約主流程（mock）', () => {
-  let mocks: MockContext
+  let mocks: MockContext | undefined
   let createBookingHandler:
     | ((
         route: Route,
@@ -49,7 +49,15 @@ test.describe('建立預約主流程（mock）', () => {
       ) => Promise<boolean | void>)
     | null
 
+  function getMocks(): MockContext {
+    if (!mocks) {
+      throw new Error('mocks 尚未初始化')
+    }
+    return mocks
+  }
+
   test.beforeEach(async ({ page }) => {
+    mocks = undefined
     createBookingHandler = null
     // 2026-11-19 08:00（台北時間，週四）；隔天 2026-11-20 週五一定開放
     await page.clock.install({ time: new Date('2026-11-19T00:00:00Z') })
@@ -64,12 +72,17 @@ test.describe('建立預約主流程（mock）', () => {
   })
 
   test.afterEach(() => {
-    expect(mocks.unexpectedRequests).toEqual([])
+    const current = mocks
+    mocks = undefined
+    if (current) {
+      expect(current.unexpectedRequests).toEqual([])
+    }
   })
 
   test('登入後找空房並建立預約成功', async ({ page }) => {
+    const currentMocks = getMocks()
     await loginAsAlice(page)
-    await searchAvailableRoomAndOpenBooking(page, mocks)
+    await searchAvailableRoomAndOpenBooking(page, currentMocks)
 
     await page.getByTestId('subject').fill(TARGET_SUBJECT)
     await page.getByTestId('submit').click()
@@ -82,8 +95,8 @@ test.describe('建立預約主流程（mock）', () => {
     await expect(created).toContainText(TARGET_SUBJECT)
     await expect(created).toContainText('已預約')
 
-    expect(mocks.createBookingRequests).toHaveLength(1)
-    const req = mocks.createBookingRequests[0]
+    expect(currentMocks.createBookingRequests).toHaveLength(1)
+    const req = currentMocks.createBookingRequests[0]
     expect(req.headers['authorization']).toBe(`Bearer ${MOCK_ACCESS_TOKEN}`)
     expect(req.headers['idempotency-key']).toBeTruthy()
     expect(req.body).toEqual({
@@ -96,6 +109,7 @@ test.describe('建立預約主流程（mock）', () => {
   })
 
   test('建立預約遇到 409 時顯示擋住的預約且保留表單內容', async ({ page }) => {
+    const currentMocks = getMocks()
     createBookingHandler = async (route) => {
       await fulfillProblem(
         route,
@@ -117,7 +131,7 @@ test.describe('建立預約主流程（mock）', () => {
     }
 
     await loginAsAlice(page)
-    await searchAvailableRoomAndOpenBooking(page, mocks)
+    await searchAvailableRoomAndOpenBooking(page, currentMocks)
 
     await page.getByTestId('subject').fill(TARGET_SUBJECT)
     await page.getByTestId('submit').click()
@@ -142,6 +156,7 @@ test.describe('建立預約主流程（mock）', () => {
   })
 
   test('送出失敗後重試帶同一把 Idempotency-Key', async ({ page }) => {
+    const currentMocks = getMocks()
     let attempt = 0
     createBookingHandler = async (route) => {
       attempt += 1
@@ -153,7 +168,7 @@ test.describe('建立預約主流程（mock）', () => {
     }
 
     await loginAsAlice(page)
-    await searchAvailableRoomAndOpenBooking(page, mocks)
+    await searchAvailableRoomAndOpenBooking(page, currentMocks)
 
     await page.getByTestId('subject').fill(TARGET_SUBJECT)
     await page.getByTestId('submit').click()
@@ -163,14 +178,15 @@ test.describe('建立預約主流程（mock）', () => {
     await page.getByTestId('submit').click()
     await expect(page.getByTestId('created')).toBeVisible()
 
-    expect(mocks.createBookingRequests).toHaveLength(2)
-    const firstKey = mocks.createBookingRequests[0].headers['idempotency-key']
-    const secondKey = mocks.createBookingRequests[1].headers['idempotency-key']
+    expect(currentMocks.createBookingRequests).toHaveLength(2)
+    const firstKey = currentMocks.createBookingRequests[0].headers['idempotency-key']
+    const secondKey = currentMocks.createBookingRequests[1].headers['idempotency-key']
     expect(firstKey).toBeTruthy()
     expect(secondKey).toBe(firstKey)
   })
 
   test('連按兩次送出只送出一次', async ({ page }) => {
+    const currentMocks = getMocks()
     let release!: () => void
     const held = new Promise<void>((resolve) => {
       release = resolve
@@ -188,7 +204,7 @@ test.describe('建立預約主流程（mock）', () => {
     }
 
     await loginAsAlice(page)
-    await searchAvailableRoomAndOpenBooking(page, mocks)
+    await searchAvailableRoomAndOpenBooking(page, currentMocks)
 
     await page.getByTestId('subject').fill(TARGET_SUBJECT)
     const submitButton = page.getByTestId('submit')
@@ -203,10 +219,10 @@ test.describe('建立預約主流程（mock）', () => {
     await expect(submitButton).toBeDisabled()
     await expect(submitButton).toHaveText('送出中…')
     expect(inFlightCount).toBe(1)
-    expect(mocks.createBookingRequests).toHaveLength(1)
+    expect(currentMocks.createBookingRequests).toHaveLength(1)
 
     release()
     await expect(page.getByTestId('created')).toBeVisible()
-    expect(mocks.createBookingRequests).toHaveLength(1)
+    expect(currentMocks.createBookingRequests).toHaveLength(1)
   })
 })

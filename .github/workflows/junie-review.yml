@@ -32,8 +32,8 @@ jobs:
         with:
           junie_api_key: ${{ secrets.JUNIE_API_KEY }}
           use_single_comment: "true"
-          # 先用較省額度的 lite；預設（未指定）一次約 0.9 credit。若 review 品質不足再換 sonnet 等
-          model: "junie-lite"
+          # 先用較省額度的 mix.lite；預設（未指定）一次約 0.9 credit。junie-lite 實測會報 Cannot find authorization，勿用
+          model: "mix.lite"
           prompt: |
             你是這個專案的 PR reviewer。請用繁體中文 review 這張 PR 的修改內容。
 

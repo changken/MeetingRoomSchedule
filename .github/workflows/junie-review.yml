@@ -32,8 +32,9 @@ jobs:
         with:
           junie_api_key: ${{ secrets.JUNIE_API_KEY }}
           use_single_comment: "true"
-          # 先用較省額度的 mix.lite；預設（未指定）一次約 0.9 credit。junie-lite 實測會報 Cannot find authorization，勿用
-          model: "mix.lite"
+          # 指定較輕量的模型以省額度；預設（未指定）一次約 0.9 credit。
+          # 實測：junie-lite 報 Cannot find authorization、mix.lite 報 Invalid model，皆不可用
+          model: "claude-haiku-5-5"
           prompt: |
             你是這個專案的 PR reviewer。請用繁體中文 review 這張 PR 的修改內容。
 

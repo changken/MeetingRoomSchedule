@@ -1,9 +1,10 @@
 name: Junie Code Review
 
 # 只在正式 PR 觸發；草稿 PR 不跑，轉為 ready_for_review 時才開始
+# 不訂閱 synchronize：每次 review 要花額度，後續 push 不自動重審
 on:
   pull_request:
-    types: [opened, reopened, synchronize, ready_for_review]
+    types: [opened, reopened, ready_for_review]
     branches: [main]
 
 # 同一張 PR 有新 push 時，取消舊的 review

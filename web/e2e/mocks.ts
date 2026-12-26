@@ -71,6 +71,65 @@ export const mockAvailableRooms: components['schemas']['SearchAvailableRoomsResp
   },
 ]
 
+// 會議室時程與我的預約用的預約固定在 2026-11-16 那一週與下一週；時間是 UTC（台北時間減 8 小時）
+export const mockScheduleItems: (components['schemas']['GetRoomScheduleScheduleItem'] & { roomId: string })[] = [
+  {
+    // 2026-11-20 週五 15:00–16:00，Alice 自己的
+    roomId: mockRooms[1].id,
+    id: '66666666-6666-6666-6666-666666666601',
+    period: { start: '2026-11-20T07:00:00Z', end: '2026-11-20T08:00:00Z' },
+    subject: '週會',
+    organizer: { id: mockEmployee.id, displayName: mockEmployee.displayName },
+    status: 'confirmed',
+  },
+  {
+    // 2026-11-24 週二 10:00–11:00，下一週
+    roomId: mockRooms[1].id,
+    id: '66666666-6666-6666-6666-666666666602',
+    period: { start: '2026-11-24T02:00:00Z', end: '2026-11-24T03:00:00Z' },
+    subject: '面試',
+    organizer: { id: '11111111-1111-1111-1111-111111111112', displayName: 'Bob' },
+    status: 'confirmed',
+  },
+]
+
+export const mockMyBookings: components['schemas']['GetMyBookingsResponse'][] = [
+  {
+    // 2026-11-20 週五 14:00–15:00
+    id: '77777777-7777-7777-7777-777777777701',
+    room: { id: mockRooms[0].id, name: mockRooms[0].name },
+    organizer: { id: mockEmployee.id, displayName: mockEmployee.displayName },
+    subject: '專案檢討',
+    expectedAttendees: 4,
+    start: '2026-11-20T06:00:00Z',
+    end: '2026-11-20T07:00:00Z',
+    status: 'confirmed',
+    cancellation: null,
+  },
+  {
+    // 2026-11-19 週四 13:00–14:00，已取消
+    id: '77777777-7777-7777-7777-777777777702',
+    room: { id: mockRooms[1].id, name: mockRooms[1].name },
+    organizer: { id: mockEmployee.id, displayName: mockEmployee.displayName },
+    subject: '讀書會',
+    expectedAttendees: 2,
+    start: '2026-11-19T05:00:00Z',
+    end: '2026-11-19T06:00:00Z',
+    status: 'cancelled',
+    cancellation: {
+      cancelledBy: { id: mockEmployee.id, displayName: mockEmployee.displayName },
+      cancelledAt: '2026-11-18T00:00:00Z',
+      reason: null,
+    },
+  },
+]
+
+// from、to 是台北時間的日期，半開區間；只要和範圍重疊就算
+function overlaps(start: string, end: string, from: string | null, to: string | null): boolean {
+  const boundary = (date: string) => Date.parse(`${date}T00:00:00+08:00`)
+  return (!from || Date.parse(end) > boundary(from)) && (!to || Date.parse(start) < boundary(to))
+}
+
 export const mockSession = {
   access_token: MOCK_ACCESS_TOKEN,
   token_type: 'bearer',
@@ -154,6 +213,9 @@ export interface SetupMocksOptions {
 export interface MockContext {
   unexpectedRequests: string[]
   availableRoomQueries: URLSearchParams[]
+  scheduleQueries: { roomId: string; params: URLSearchParams }[]
+  myBookingQueries: URLSearchParams[]
+  cancelledBookingIds: string[]
   createBookingRequests: {
     headers: Record<string, string>
     body: components['schemas']['CreateBookingRequest']
@@ -164,8 +226,13 @@ export async function setupMocks(page: Page, options: SetupMocksOptions = {}): P
   const ctx: MockContext = {
     unexpectedRequests: [],
     availableRoomQueries: [],
+    scheduleQueries: [],
+    myBookingQueries: [],
+    cancelledBookingIds: [],
     createBookingRequests: [],
   }
+  // 取消會改狀態，每個測試用自己的一份
+  const myBookings = structuredClone(mockMyBookings)
 
   async function failUnexpected(route: Route, request: Request) {
     const entry = `${request.method()} ${request.url()}`
@@ -229,6 +296,49 @@ export async function setupMocks(page: Page, options: SetupMocksOptions = {}): P
     if (method === 'GET' && url.pathname === '/rooms/available') {
       ctx.availableRoomQueries.push(new URLSearchParams(url.searchParams))
       await fulfillJson(route, mockAvailableRooms)
+      return
+    }
+
+    const scheduleRoomId = /^\/rooms\/([^/]+)\/schedule$/.exec(url.pathname)?.[1]
+    if (method === 'GET' && scheduleRoomId) {
+      ctx.scheduleQueries.push({ roomId: scheduleRoomId, params: new URLSearchParams(url.searchParams) })
+      const from = url.searchParams.get('from')
+      const to = url.searchParams.get('to')
+      const items = mockScheduleItems
+        .filter((i) => i.roomId === scheduleRoomId && overlaps(i.period.start, i.period.end, from, to))
+        .map(({ id, period, subject, organizer, status }) => ({ id, period, subject, organizer, status }))
+      await fulfillJson(route, items)
+      return
+    }
+
+    if (method === 'GET' && url.pathname === '/bookings/mine') {
+      ctx.myBookingQueries.push(new URLSearchParams(url.searchParams))
+      const from = url.searchParams.get('from')
+      const to = url.searchParams.get('to')
+      const items = myBookings.filter((b) => overlaps(b.start, b.end, from, to))
+      const body: components['schemas']['PagedListOfResponse'] = {
+        items,
+        page: 1,
+        pageSize: Number(url.searchParams.get('pageSize') ?? 20),
+        totalCount: items.length,
+        hasNextPage: false,
+        hasPreviousPage: false,
+      }
+      await fulfillJson(route, body)
+      return
+    }
+
+    const cancelId = /^\/bookings\/([^/]+)\/cancel$/.exec(url.pathname)?.[1]
+    const cancelling = myBookings.find((b) => b.id === cancelId)
+    if (method === 'POST' && cancelling) {
+      ctx.cancelledBookingIds.push(cancelling.id)
+      cancelling.status = 'cancelled'
+      cancelling.cancellation = {
+        cancelledBy: cancelling.organizer,
+        cancelledAt: '2026-11-19T00:00:00Z',
+        reason: null,
+      }
+      await route.fulfill({ status: 200, headers: CORS_HEADERS })
       return
     }
 

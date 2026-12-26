@@ -6,6 +6,8 @@ export const REQUIRED_STEPS = [
   'login',
   'search_available_rooms',
   'create_booking',
+  'room_schedule_week',
+  'my_bookings_week',
   'cancel_booking',
 ]
 
@@ -13,7 +15,9 @@ export const REQUIRED_SCREENSHOTS = [
   '01-after-login.png',
   '02-available-rooms.png',
   '03-booking-created.png',
-  '04-booking-cancelled.png',
+  '04-room-schedule-week.png',
+  '05-my-bookings-week.png',
+  '06-booking-cancelled.png',
 ]
 
 const DEFAULT_PAGE_SIZE = 100
@@ -70,7 +74,7 @@ function formatRawErrorMessage(rawResult) {
 
 /**
  * 檢查 claude -p 的 JSON 輸出是否包含完整的 structured_output、未標記錯誤、
- * 四個必要步驟各恰好出現一次且皆為 pass，並交叉核對 subject 與 targetDate。
+ * 每個必要步驟各恰好出現一次且皆為 pass，並交叉核對 subject 與 targetDate。
  */
 export function verifyStructuredOutput(rawResult, { expectedSubject, targetDate } = {}) {
   const errors = []

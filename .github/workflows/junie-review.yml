@@ -1,0 +1,73 @@
+name: Junie Code Review
+
+# 只在正式 PR 觸發；草稿 PR 不跑，轉為 ready_for_review 時才開始
+# 不訂閱 synchronize：每次 review 要花額度，後續 push 不自動重審
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+    branches: [main]
+
+# 同一張 PR 有新 push 時，取消舊的 review
+concurrency:
+  group: junie-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # 草稿不 review；fork 的 PR 拿不到 secrets，也跳過
+    if: >
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # 唯讀，Junie 無法 push
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: JetBrains/junie-github-action@v1
+        with:
+          junie_api_key: ${{ secrets.JUNIE_API_KEY }}
+          use_single_comment: "true"
+          # 指定較輕量的模型以省額度；預設（未指定）一次約 0.9 credit。
+          # 實測：junie-lite 報 Cannot find authorization、mix.lite 報 Invalid model，皆不可用
+          model: "claude-haiku-5-5"
+          prompt: |
+            你是這個專案的 PR reviewer。請用繁體中文 review 這張 PR 的修改內容。
+
+            審查前先讀以下檔案，規則以它們為準，不要憑印象判斷：
+            - AGENTS.md（Core 不變條件、分工、測試規則）
+            - GLOSSARY.md（命名與 Avoid 詞彙）
+            - docs/domain/examples.md（Booking 規則語意）
+            - docs/adr/（只讀與這次修改相關的）
+            - 若修改涉及 web/，再讀 web/AGENTS.md
+
+            只看這張 PR 改動的部分，從兩個面向檢查：
+            1. 專案規則：是否違反上述文件，規則變更是否有對應的測試
+            2. 一般程式品質：明顯的 bug、競態與交易問題、錯誤處理缺漏、安全問題、
+               code smell、架構問題（例如違反 Vertical Slice 的邊界、職責混雜、不必要的耦合）
+
+            不審的範圍：
+            - EF migration 的 *.Designer.cs 與 ModelSnapshot、packages.lock.json 等自動產生或鎖定的檔案
+            - 這次 PR 沒改到、本來就存在的問題（除非這次修改讓它更糟）
+
+            判斷標準：
+            - 每則意見都要能說明「會造成什麼具體後果」或「違反哪條規則」，說不出來就不要提
+            - bug 類的問題要說明觸發路徑（什麼輸入或情境、經過哪段程式、在哪一行出錯），推不出完整路徑就不要報
+            - 不建議防禦式檢查（多餘的 null、邊界檢查），除非能證明資料在實際流程中真的會出現該狀況
+            - 不提純風格、格式、個人偏好，以及 linter 或編譯器已能抓到的問題
+            - 「必須修」只限：會讓程式在正常使用下出錯、違反 AGENTS.md 的 Core 不變條件或 examples.md 的規則、規則變更缺少測試
+            - 只在極端或少見情境才會發生、或後果只是多花一點成本（時間、額度）的問題，一律標「建議」，不可標「必須修」
+            - code smell 與架構建議合計最多 3 則，挑最重要的
+            - 沒有把握的推測，標明「需要人確認」，不要寫成確定的缺陷
+
+            輸出規則：
+            - 只列有具體問題的地方，附檔案與行號，說明問題與建議修法，並標示「必須修」或「建議」
+            - 不要稱讚、不要複述 diff
+            - 發行內留言時，path 用相對於 repo 根目錄的路徑（例如 .github/workflows/xxx.yml），line 必須是這張 PR diff 中有出現的行；對不上就改寫在總結留言，不要重試
+            - 規則語意不確定時，標明「需要人確認」，不要猜
+            - 沒有問題就簡短說明沒有發現問題
+            - 不要修改任何檔案

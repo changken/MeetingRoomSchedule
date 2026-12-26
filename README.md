@@ -83,13 +83,13 @@ flowchart LR
 | | `GET /me` | 取得目前登入員工資訊與角色 |
 | | `GET /booking-rules` | 取得系統預約規則參數（開放時間、報到時窗等） |
 | **Bookings** | `POST /bookings` | 建立預約（需帶 `Idempotency-Key`，衝突回 `409`） |
-| | `GET /bookings/mine` | 查詢我的預約 |
+| | `GET /bookings/mine` | 查詢我的預約（可選 `from`、`to` 依台北日期篩選） |
 | | `POST /bookings/{id}/reschedule` | 改期（保留原 Id，交易內重新檢查重疊） |
 | | `POST /bookings/{id}/cancel` | 取消預約（逾報到截止回 `409`） |
 | | `POST /bookings/{id}/check-in` | 報到（限報到時窗內） |
 | **Rooms** | `GET /rooms` / `GET /rooms/{id}` | 查詢會議室清單與明細 |
 | | `GET /rooms/available` | 依時段、人數、設備搜尋可用會議室 |
-| | `GET /rooms/{id}/schedule` | 查詢單一會議室時程表 |
+| | `GET /rooms/{id}/schedule` | 查詢單一會議室時程表（`from`、`to` 台北日期，半開區間，最長 31 天） |
 | | `POST /rooms` / `PUT /rooms/{id}` | （Admin）建立／更新會議室 |
 | | `PUT /rooms/{id}/equipment` | （Admin）設定會議室配備 |
 | | `POST /rooms/{id}/deactivate` / `activate` | （Admin）停用／重新啟用會議室 |

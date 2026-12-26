@@ -25,7 +25,9 @@ function makeStructuredOutput(overrides = {}) {
       { name: 'login', status: 'pass', detail: '登入成功', screenshot: '01-after-login.png' },
       { name: 'search_available_rooms', status: 'pass', detail: '找到 1 間空房', screenshot: '02-available-rooms.png' },
       { name: 'create_booking', status: 'pass', detail: '預約成功', screenshot: '03-booking-created.png' },
-      { name: 'cancel_booking', status: 'pass', detail: '已取消', screenshot: '04-booking-cancelled.png' },
+      { name: 'room_schedule_week', status: 'pass', detail: '會議室時程看得到預約', screenshot: '04-room-schedule-week.png' },
+      { name: 'my_bookings_week', status: 'pass', detail: '我的預約看得到預約', screenshot: '05-my-bookings-week.png' },
+      { name: 'cancel_booking', status: 'pass', detail: '已取消', screenshot: '06-booking-cancelled.png' },
     ],
     ...overrides,
   }
@@ -179,6 +181,31 @@ describe('verifySmokeRun', () => {
     assert.equal(res2.ok, false)
     assert.equal(res2.structured.ok, false)
     assert.match(res2.structured.errors.join('\n'), /cancel_booking/)
+  })
+
+  it('週檢視步驟沒回報或失敗時，即使預約已取消仍失敗', async () => {
+    const { fetchImpl } = createMockFetch()
+    const { steps } = makeStructuredOutput()
+    const run = (changed) => verifySmokeRun({
+      rawResult: makeRawResult(makeStructuredOutput({ steps: changed })),
+      apiBaseUrl: API_BASE_URL,
+      email: EMAIL,
+      password: PASSWORD,
+      expectedSubject: SUBJECT,
+      targetDate: TARGET_DATE,
+      fetchImpl,
+    })
+
+    for (const name of ['room_schedule_week', 'my_bookings_week']) {
+      const missing = await run(steps.filter((s) => s.name !== name))
+      assert.equal(missing.ok, false)
+      assert.match(missing.structured.errors.join('\n'), new RegExp(`缺少必要步驟：${name}`))
+
+      const failed = await run(steps.map((s) => (s.name === name ? { ...s, status: 'fail' } : s)))
+      assert.equal(failed.ok, false)
+      assert.match(failed.structured.errors.join('\n'), new RegExp(`步驟失敗：${name}`))
+      assert.equal(failed.api.ok, true)
+    }
   })
 
   it('API 找不到對應預約時失敗（即使 agent 自稱成功）', async () => {
@@ -428,11 +455,20 @@ describe('verifySmokeRun', () => {
     assert.equal(localRes.api.ok, true)
   })
 
-  it('缺少或空檔案截圖時失敗；四張皆非空時通過', async () => {
+  it('缺少或空檔案截圖時失敗；六張皆非空時通過', async () => {
+    assert.deepEqual(REQUIRED_SCREENSHOTS, [
+      '01-after-login.png',
+      '02-available-rooms.png',
+      '03-booking-created.png',
+      '04-room-schedule-week.png',
+      '05-my-bookings-week.png',
+      '06-booking-cancelled.png',
+    ])
     const { fetchImpl } = createMockFetch()
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-verify-'))
     try {
-      for (const name of REQUIRED_SCREENSHOTS.slice(0, 3)) {
+      const last = REQUIRED_SCREENSHOTS.at(-1)
+      for (const name of REQUIRED_SCREENSHOTS.slice(0, -1)) {
         fs.writeFileSync(path.join(tmpDir, name), 'png-bytes')
       }
       const missingRes = await verifySmokeRun({
@@ -447,9 +483,9 @@ describe('verifySmokeRun', () => {
       })
       assert.equal(missingRes.ok, false)
       assert.equal(missingRes.screenshots.ok, false)
-      assert.match(missingRes.screenshots.errors.join('\n'), /04-booking-cancelled\.png/)
+      assert.match(missingRes.screenshots.errors.join('\n'), /06-booking-cancelled\.png/)
 
-      fs.writeFileSync(path.join(tmpDir, REQUIRED_SCREENSHOTS[3]), '')
+      fs.writeFileSync(path.join(tmpDir, last), '')
       const emptyRes = await verifySmokeRun({
         rawResult: makeRawResult(makeStructuredOutput()),
         apiBaseUrl: API_BASE_URL,
@@ -462,9 +498,9 @@ describe('verifySmokeRun', () => {
       })
       assert.equal(emptyRes.ok, false)
       assert.equal(emptyRes.screenshots.ok, false)
-      assert.match(emptyRes.screenshots.errors.join('\n'), /04-booking-cancelled\.png/)
+      assert.match(emptyRes.screenshots.errors.join('\n'), /06-booking-cancelled\.png/)
 
-      fs.writeFileSync(path.join(tmpDir, REQUIRED_SCREENSHOTS[3]), 'png-bytes')
+      fs.writeFileSync(path.join(tmpDir, last), 'png-bytes')
       const okRes = await verifySmokeRun({
         rawResult: makeRawResult(makeStructuredOutput()),
         apiBaseUrl: API_BASE_URL,

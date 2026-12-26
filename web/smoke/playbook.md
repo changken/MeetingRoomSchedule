@@ -1,6 +1,6 @@
 # Browser Agent 冒煙 Playbook（含建立與取消 PoC，#95）
 
-這份 playbook 用於部署後由本機人員手動觸發 `claude -p` + Playwright MCP，對真實部署的 demo 執行冒煙檢查：登入、找空房、建立一筆預約（Booking）、並在**同一次執行內**取消該筆預約，最後由外部腳本 `verify.mjs` 檢查結構化結果並查詢後端 API 確認事實。
+這份 playbook 用於部署後由本機人員手動觸發 `claude -p` + Playwright MCP，對真實部署的 demo 執行冒煙檢查：登入、找空房、建立一筆預約（Booking）、在會議室時程與我的預約的週檢視確認看得到它、並在**同一次執行內**取消該筆預約，最後由外部腳本 `verify.mjs` 檢查結構化結果並查詢後端 API 確認事實。
 
 ---
 
@@ -106,13 +106,13 @@ bash web/smoke/run.sh
 - `raw-result.json`：`claude -p --output-format json` 的原始輸出（含 `total_cost_usd` 與 `structured_output`）
 - `result.json`：抽出並格式化後的 `structured_output`
 - `stderr.log`：CLI 的錯誤輸出（若有）
-- `screenshots/`：`01-after-login.png`、`02-available-rooms.png`、`03-booking-created.png`、`04-booking-cancelled.png`
+- `screenshots/`：`01-after-login.png`、`02-available-rooms.png`、`03-booking-created.png`、`04-room-schedule-week.png`、`05-my-bookings-week.png`、`06-booking-cancelled.png`
 
 ### 判定機制（不看 `claude` 結束碼）
 
 `run.sh` **不會**依賴 `claude` 的結束碼判斷成敗，也不採信 agent 自己宣稱成功。最終是否通過由 `web/smoke/verify.mjs` 同時驗證兩件事決定：
 
-1. **結構化結果**：`raw-result.json` 包含 `structured_output`，且 `login`、`search_available_rooms`、`create_booking`、`cancel_booking` 四個步驟皆存在、`status` 皆為 `"pass"`。
+1. **結構化結果**：`raw-result.json` 包含 `structured_output`，且 `login`、`search_available_rooms`、`create_booking`、`room_schedule_week`、`my_bookings_week`、`cancel_booking` 六個步驟皆存在、`status` 皆為 `"pass"`。
 2. **API 事實確認**：由 `verify.mjs` 在 agent 外部呼叫 `POST /auth/login` 與 `GET /bookings/mine`（會自動翻頁），依 `Subject` 與 `{{TARGET_DATE}} 10:00–11:00`（Asia/Taipei，即 UTC `02:00–03:00`）找出該筆預約，同時確認：
    - 預約真的存在（建立成功已落庫）
    - `status === "cancelled"` 且 `cancellation != null`（取消成功已落庫）
@@ -124,7 +124,7 @@ bash web/smoke/run.sh
 如果冒煙執行中途失敗（例如建立成功但未取消），請依下列方式手動清理：
 
 1. **先看 `verify.mjs` 輸出**：即使結構化結果失敗，`verify.mjs` 仍會查詢 API。若該筆預約已建立但尚未取消，終端機錯誤訊息會直接列出預約 `Id`、`Subject`、會議室名稱、目前狀態與時段。
-2. **在前端尋找**：以公開員工（Employee）帳號（或管理員 Admin）登入前端，開啟「我的預約」或該會議室的「看時程」，尋找主題（Subject）開頭為 `[smoke]` 的預約（格式為 `[smoke] <run-id>`）。
+2. **在前端尋找**：以公開員工（Employee）帳號（或管理員 Admin）登入前端，開啟「我的預約」的「清單」，或該會議室的「看時程」（週檢視一次只顯示一週，要切到預約那一週），尋找主題（Subject）開頭為 `[smoke]` 的預約（格式為 `[smoke] <run-id>`）。
 3. **手動取消**：確認該筆預約仍為「已預約（confirmed）」時，點擊「取消」並在對話框按下「確定取消」。請勿動到無關的預約。
 4. **未報到釋放說明（ADR 0003）**：依據 [ADR 0003](../../docs/adr/0003-no-show-release-sweeper-plus-release-before-write.md)，這筆預約的時段固定在明天 `10:00–11:00`（Asia/Taipei）。若未手動取消，它會保持有效（Active）並佔住該會議室，直到明天 **`10:15`（Asia/Taipei）** 才由未報到釋放（No-show Release）自動釋放。
 
@@ -143,7 +143,7 @@ bash web/smoke/run.sh
 
 ## 冒煙步驟（含建立與取消）
 
-請依序執行以下四個步驟。你必須在**同一次執行內**建立預約並將它取消，且**不得**自行宣告整體測試通過（最終成敗由外部 `verify.mjs` 查詢 API 與檢查結構化結果判定）。若某一步驟失敗，仍請盡可能記錄失敗原因並回傳完整 JSON（將失敗步驟與無法執行的後續步驟 `status` 設為 `"fail"`）。結束前請關閉瀏覽器。
+請依序執行以下六個步驟。你必須在**同一次執行內**建立預約並將它取消，且**不得**自行宣告整體測試通過（最終成敗由外部 `verify.mjs` 查詢 API 與檢查結構化結果判定）。若某一步驟失敗，仍請盡可能記錄失敗原因並回傳完整 JSON（將失敗步驟與無法執行的後續步驟 `status` 設為 `"fail"`）。結束前請關閉瀏覽器。
 
 ### 步驟 1：`login`
 
@@ -168,7 +168,7 @@ bash web/smoke/run.sh
    - 預計人數維持預設值（不勾選額外設備）。
 2. 若畫面顯示該日期不開放預約（例如「這一天不開放預約，請改選其他日期」）或「找空房」按鈕維持停用無法點擊：
    - 仍截取目前畫面至 `{{SCREENSHOT_DIR}}/02-available-rooms.png`。
-   - 將此步驟標記為 `fail`，在 `detail` 完整記錄畫面顯示的訊息，`availableRooms` 回傳 `[]`，`roomName` 回傳 `null`，並將後續 `create_booking` 與 `cancel_booking` 標記為 `fail`。
+   - 將此步驟標記為 `fail`，在 `detail` 完整記錄畫面顯示的訊息，`availableRooms` 回傳 `[]`，`roomName` 回傳 `null`，並將後續 `create_booking`、`room_schedule_week`、`my_bookings_week` 與 `cancel_booking` 標記為 `fail`。
 3. 否則點擊「找空房」按鈕，等待搜尋結果區塊更新完成（出現「可預約的會議室」列表或空結果提示）。
 4. 記錄結果列表中顯示的所有可用會議室（Room）名稱到 `availableRooms`（若無空房則為 `[]`）。
 5. 截取搜尋結果畫面，儲存到 `{{SCREENSHOT_DIR}}/02-available-rooms.png`。
@@ -181,7 +181,7 @@ bash web/smoke/run.sh
 
 ### 步驟 3：`create_booking`
 
-1. 若步驟 2 沒有找到任何可用會議室，無法建立預約：將 `roomName` 設為 `null`，將本步驟與 `cancel_booking` 都標記為 `"fail"` 並在 `detail` 說明原因，跳至收尾。
+1. 若步驟 2 沒有找到任何可用會議室，無法建立預約：將 `roomName` 設為 `null`，將本步驟與後續三個步驟都標記為 `"fail"` 並在 `detail` 說明原因，跳至收尾。
 2. 從搜尋結果列表中挑選一間可用會議室（Room），記下其名稱作為 `roomName`，點擊該會議室的「預約」按鈕／連結進入「建立預約」頁面。
 3. 在「建立預約」表單確認：
    - 會議室已選為所挑的會議室
@@ -197,22 +197,52 @@ bash web/smoke/run.sh
    - `status`: 畫面確認顯示「預約成功」且資訊相符為 `"pass"`；若失敗、出現 409 或錯誤訊息為 `"fail"`（並在 `detail` 原樣記錄後端顯示的錯誤訊息）
    - `detail`: 簡短說明所選會議室、主題與建立結果（繁體中文）
    - `screenshot`: `"{{SCREENSHOT_DIR}}/03-booking-created.png"`
-9. 若本步驟失敗，仍將 `cancel_booking` 標記為 `"fail"`（說明因建立未成功故無法取消），跳至收尾。
+9. 若本步驟失敗，仍將 `room_schedule_week`、`my_bookings_week` 與 `cancel_booking` 標記為 `"fail"`（說明因建立未成功故無法檢查與取消），跳至收尾。
 
-### 步驟 4：`cancel_booking`
+> **步驟 4 和步驟 5 只是畫面檢查：不論成功或失敗，都必須繼續執行步驟 6 把預約取消。** 進行下一步前，若還有開著的對話框，先按「關閉」。
 
-1. 透過導覽列前往「我的預約」頁面，等待預約列表載入完成。
+### 步驟 4：`room_schedule_week`（會議室時程週檢視）
+
+1. 點擊「← 回到找會議室」回到「找會議室」。
+2. 將日期欄位設為 `{{TARGET_DATE}}`。**不要**再按「找空房」（剛訂走的會議室不會出現在搜尋結果裡）。
+3. 在「全部會議室」列表中找到 `roomName` 那一間，點擊它的「看時程」。
+4. 等待週格線載入完成（不再顯示「載入中…」）。確認頁面標題是 `roomName`、目前是「週檢視」（不是的話點「週檢視」），且週範圍包含 `{{TARGET_DATE}}`。
+5. 確認 `{{TARGET_DATE}}` 那一欄有一筆標題為「我的・{{BOOKING_SUBJECT}}」、時間 `10:00` 到 `11:00` 的預約。
+6. 點擊該筆預約，確認「預約詳細內容」對話框顯示的主題、會議室、時段（`{{TARGET_DATE}} 10:00–11:00`）相符，狀態為「已預約」，且有「預約人」。看完按「關閉」，**不要**在這一步取消。
+7. 對整頁截圖（full page），儲存到 `{{SCREENSHOT_DIR}}/04-room-schedule-week.png`。
+8. 在結構化結果的 `steps` 記錄：
+   - `name`: `"room_schedule_week"`
+   - `status`: 週格線上看得到該筆預約且對話框內容相符為 `"pass"`，否則為 `"fail"`
+   - `detail`: 簡短說明週範圍、實際看到的預約標題與對話框內容（繁體中文）
+   - `screenshot`: `"{{SCREENSHOT_DIR}}/04-room-schedule-week.png"`
+
+### 步驟 5：`my_bookings_week`（我的預約週檢視）
+
+1. 透過導覽列前往「我的預約」，確認目前是「週檢視」（不是的話點「週檢視」）。
+2. 將「日期（台北時間）」欄位設為 `{{TARGET_DATE}}`（週檢視一次只顯示一週，明天可能落在下一週），等待週格線載入完成。
+3. 確認週範圍包含 `{{TARGET_DATE}}`，且該日有一筆標題為「`roomName`・{{BOOKING_SUBJECT}}」、時間 `10:00` 到 `11:00` 的預約。
+4. 若畫面顯示「本週預約過多，請改用清單」，而且找不到該筆預約，在 `detail` 原樣記錄這個提示。
+5. 對整頁截圖（full page），儲存到 `{{SCREENSHOT_DIR}}/05-my-bookings-week.png`。
+6. 在結構化結果的 `steps` 記錄：
+   - `name`: `"my_bookings_week"`
+   - `status`: 週格線上看得到該筆預約為 `"pass"`，否則為 `"fail"`
+   - `detail`: 簡短說明週範圍與實際看到的預約標題（繁體中文）
+   - `screenshot`: `"{{SCREENSHOT_DIR}}/05-my-bookings-week.png"`
+
+### 步驟 6：`cancel_booking`
+
+1. 在「我的預約」（不在這一頁就透過導覽列前往）點擊「清單」，再將「起日（台北時間）」和「訖日（含當天）」都設為 `{{TARGET_DATE}}`，等待列表載入完成。
 2. 在列表中找到主題（Subject）為 `{{BOOKING_SUBJECT}}`（且時段為 `{{TARGET_DATE}} 10:00–11:00`）的那筆預約。
    - **禁止**取消任何其他主題的預約。
 3. 點擊該筆預約的「取消」按鈕，等待「取消預約」對話框開啟。
 4. 確認對話框標題與主題包含 `{{BOOKING_SUBJECT}}`，原因欄位留空（選填），點擊「確定取消」。
 5. 等待列表重新載入，確認該筆預約的狀態顯示為「已取消」。
-6. 截取目前畫面，儲存到 `{{SCREENSHOT_DIR}}/04-booking-cancelled.png`。
+6. 截取目前畫面，儲存到 `{{SCREENSHOT_DIR}}/06-booking-cancelled.png`。
 7. 在結構化結果的 `steps` 記錄：
    - `name`: `"cancel_booking"`
    - `status`: 確認該筆預約在列表中顯示為「已取消」為 `"pass"`；找不到預約、取消失敗或狀態非「已取消」為 `"fail"`
    - `detail`: 簡短說明取消結果或錯誤訊息（繁體中文）
-   - `screenshot`: `"{{SCREENSHOT_DIR}}/04-booking-cancelled.png"`
+   - `screenshot`: `"{{SCREENSHOT_DIR}}/06-booking-cancelled.png"`
 
 ### 收尾
 
@@ -223,6 +253,6 @@ bash web/smoke/run.sh
    - `targetUrl`: `"{{TARGET_URL}}"`
    - `bookingSubject`: `"{{BOOKING_SUBJECT}}"`
    - `roomName`: 實際建立預約的會議室名稱（未建立則為 `null`）
-   - `steps`: 包含 `login`、`search_available_rooms`、`create_booking`、`cancel_booking` 四項
+   - `steps`: 包含 `login`、`search_available_rooms`、`create_booking`、`room_schedule_week`、`my_bookings_week`、`cancel_booking` 六項
    - `availableRooms`: 搜尋結果中的可用會議室名稱陣列
    - `summary`: 簡短繁體中文總結（僅描述觀察到的事實，勿自行宣稱整體測試通過）

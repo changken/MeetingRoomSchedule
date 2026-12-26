@@ -12,7 +12,9 @@ namespace MeetingRoomSchedule.Api.Features.Bookings;
 
 public static class GetMyBookings
 {
-    public sealed record Query(int Page = 1, int PageSize = 20) : IQuery<PagedList<Response>>;
+    /// <summary>From、To 是 Asia/Taipei 的日期，半開區間 [From, To)；都可省略，不限天數。</summary>
+    public sealed record Query(int Page = 1, int PageSize = 20, DateOnly? From = null, DateOnly? To = null)
+        : IQuery<PagedList<Response>>;
 
     // Booking 的形狀與其他 Booking 查詢一致，已取消的再加上取消資訊
     public sealed record Response(
@@ -48,13 +50,33 @@ public static class GetMyBookings
                 return Result.Failure<PagedList<Response>>(Error.Problem("Bookings.InvalidPageSize", "pageSize 必須介於 1 到 100"));
             }
 
+            if (query.From is not null && query.To is not null && query.From >= query.To)
+            {
+                return Result.Failure<PagedList<Response>>(Error.Problem("Bookings.InvalidDateRange", "from 必須早於 to"));
+            }
+
             // 非 Employee 已在預設 policy 被擋成 403，這裡不會是 null
             CurrentEmployee employee = await currentEmployee.GetAsync(cancellationToken)
                 ?? throw new InvalidOperationException("已通過 Employee 授權卻找不到 Employee");
 
             // 唯讀查詢：不鎖 Room、不觸發未報到釋放。依開始時間由新到舊，走 (organizer_id, lower(period)) 索引
-            IQueryable<Booking> bookings = dbContext.Set<Booking>()
-                .Where(b => b.OrganizerId == employee.Id)
+            IQueryable<Booking> owned = dbContext.Set<Booking>()
+                .Where(b => b.OrganizerId == employee.Id);
+
+            // Period 一定是有限的 [start, end)，和 [from, to) 重疊等於 end > from 且 start < to
+            if (query.From is { } from)
+            {
+                DateTime fromUtc = BookingRules.TaipeiMidnightUtc(from);
+                owned = owned.Where(b => b.Period.UpperBound > fromUtc);
+            }
+
+            if (query.To is { } to)
+            {
+                DateTime toUtc = BookingRules.TaipeiMidnightUtc(to);
+                owned = owned.Where(b => b.Period.LowerBound < toUtc);
+            }
+
+            IQueryable<Booking> bookings = owned
                 .OrderByDescending(b => b.Period.LowerBound)
                 .ThenBy(b => b.Id);
 
@@ -112,9 +134,11 @@ public static class GetMyBookings
                 IQueryHandler<Query, PagedList<Response>> handler,
                 CancellationToken cancellationToken,
                 int page = 1,
-                int pageSize = 20) =>
+                int pageSize = 20,
+                DateOnly? from = null,
+                DateOnly? to = null) =>
             {
-                Result<PagedList<Response>> result = await handler.Handle(new Query(page, pageSize), cancellationToken);
+                Result<PagedList<Response>> result = await handler.Handle(new Query(page, pageSize, from, to), cancellationToken);
 
                 return result.Match(Results.Ok, CustomResults.Problem);
             })

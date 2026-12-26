@@ -30,3 +30,13 @@ export function canCancel(b: ActionTarget, rules: BookingRules, now: Date): bool
 export function canReschedule(b: ActionTarget, now: Date): boolean {
   return isConfirmed(b) && now.getTime() < startMs(b)
 }
+
+export interface ActionAvailability {
+  checkIn: boolean
+  reschedule: boolean
+  cancel: boolean
+}
+
+export function availableActions(b: ActionTarget, rules: BookingRules, now: Date): ActionAvailability {
+  return { checkIn: canCheckIn(b, rules, now), reschedule: canReschedule(b, now), cancel: canCancel(b, rules, now) }
+}

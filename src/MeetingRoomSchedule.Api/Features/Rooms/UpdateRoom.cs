@@ -32,7 +32,7 @@ public static class UpdateRoom
             await using IDbContextTransaction transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
             // Room 與 Booking 的交界規則（context-map、ADR 0003）：
-            // 調整 Capacity 用 FOR UPDATE 鎖住 Room，和建立 Booking 的 FOR SHARE 互相排隊，
+            // 調整 Capacity 用 FOR UPDATE 鎖住 Room，和建立 Booking 的 FOR NO KEY UPDATE 互相排隊，
             // 讓 Booking 讀到的 Capacity 一定是交易當下的值。
             // FOR UPDATE 不能再被 LINQ 包成子查詢，所以先 ToListAsync 再取單筆。
             List<Room> rooms = await dbContext.Set<Room>()

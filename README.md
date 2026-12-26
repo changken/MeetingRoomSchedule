@@ -45,7 +45,7 @@ flowchart LR
 
 ### 1. 資料庫層級防重疊與併發控制
 - 不依賴應用層記憶體鎖或分散式鎖，直接以 PostgreSQL `EXCLUDE USING gist`（`tstzrange` 半開區間 `[start, end)`）保證同一會議室 Active Booking 絕不重疊；捕捉 `23P01` 後回查衝突預約並回傳 `409 Conflict` 附帶衝突資訊（見 [ADR-0001](docs/adr/0001-exclusion-constraint-for-booking-overlap.md)）。
-- 寫入交易內依序對 Room 加列鎖（`FOR SHARE`／`FOR UPDATE`）→ 釋放該 Room 已逾時的未報到預約 → 寫入，消除「建立／改期」與「停用 Room／逾時釋放」的競態條件（見 [ADR-0003](docs/adr/0003-no-show-release-sweeper-plus-release-before-write.md)）。
+- 寫入交易內依序對 Room 加列鎖（`FOR NO KEY UPDATE`／`FOR UPDATE`）→ 釋放該 Room 已逾時的未報到預約 → 寫入，消除「建立／改期」與「停用 Room／逾時釋放」的競態條件（見 [ADR-0003](docs/adr/0003-no-show-release-sweeper-plus-release-before-write.md)）。
 
 ### 2. Vertical Slice Architecture + 交易內冪等重播
 - 每個 Use Case 獨立單檔（Command/Query、Handler、FluentValidation、Minimal API Endpoint），高內聚且互不耦合。

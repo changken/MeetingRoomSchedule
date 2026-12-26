@@ -33,7 +33,7 @@ EXCLUDE USING gist (room_id WITH =, period WITH &&)
 ## Consequences
 
 **好處**
-- 併發安全由 DB 保證，handler 不需要額外的鎖邏輯
+- 併發安全由 DB 保證，handler 不需要為了防重疊另外上鎖（為了避免 deadlock 仍要鎖 Room，見 ADR 0003 補充）
 - 規則集中在 schema，整合測試可以直接驗證約束確實存在
 
 **代價**

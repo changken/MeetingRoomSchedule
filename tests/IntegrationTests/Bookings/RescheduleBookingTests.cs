@@ -419,6 +419,66 @@ public sealed class RescheduleBookingTests(IntegrationTestWebAppFactory factory)
         return (responses[0], responses[1]);
     }
 
+    // 以下兩個測試守的是「並行寫入同一格時回 409，不是 deadlock 造成的 500」（ADR 0003 補充）。
+    // 能不能撞到同時寫入要看時機，所以換新的 Room 重複多輪
+
+    [Fact]
+    public async Task 兩筆預約並行改到同一格_只有一筆成功_另一筆收到409()
+    {
+        _factory.Clock.SetUtcNow(ExampleNow);
+        (Employee alice, string aliceToken) = await _factory.CreateEmployeeAndTokenAsync("Alice");
+        (Employee bob, string bobToken) = await _factory.CreateEmployeeAndTokenAsync("Bob");
+
+        for (int round = 0; round < 40; round++)
+        {
+            Guid target = await _factory.CreateBookableRoomAsync();
+            Guid aliceBookingId = await _factory.InsertBookingAsync(
+                await _factory.CreateBookableRoomAsync(), alice.Id, ExampleStart.UtcDateTime, ExampleEnd.UtcDateTime);
+            Guid bobBookingId = await _factory.InsertBookingAsync(
+                await _factory.CreateBookableRoomAsync(), bob.Id, ExampleStart.UtcDateTime, ExampleEnd.UtcDateTime);
+
+            HttpResponseMessage[] responses = await Task.WhenAll(
+                PostRescheduleAsync(aliceToken, aliceBookingId, target, ExampleStart, ExampleEnd),
+                PostRescheduleAsync(bobToken, bobBookingId, target, ExampleStart, ExampleEnd));
+
+            await ShouldHaveStatusesAsync("200+409", round, responses);
+        }
+    }
+
+    [Fact]
+    public async Task 兩筆預約並行互換Room_兩邊都收到409()
+    {
+        // 兩邊的目標 Room 不同，只鎖目標 Room 擋不住：各自的 constraint 檢查會看到對方尚未提交的
+        // UPDATE 舊版本而等它結束（40P01），不是直接回 23P01。要連原本的 Room 一起鎖
+        _factory.Clock.SetUtcNow(ExampleNow);
+        (Employee alice, string aliceToken) = await _factory.CreateEmployeeAndTokenAsync("Alice");
+        (Employee bob, string bobToken) = await _factory.CreateEmployeeAndTokenAsync("Bob");
+
+        for (int round = 0; round < 10; round++)
+        {
+            Guid roomB = await _factory.CreateBookableRoomAsync();
+            Guid roomC = await _factory.CreateBookableRoomAsync();
+            Guid aliceBookingId = await _factory.InsertBookingAsync(
+                roomB, alice.Id, ExampleStart.UtcDateTime, ExampleEnd.UtcDateTime);
+            Guid bobBookingId = await _factory.InsertBookingAsync(
+                roomC, bob.Id, ExampleStart.UtcDateTime, ExampleEnd.UtcDateTime);
+
+            HttpResponseMessage[] responses = await Task.WhenAll(
+                PostRescheduleAsync(aliceToken, aliceBookingId, roomC, ExampleStart, ExampleEnd),
+                PostRescheduleAsync(bobToken, bobBookingId, roomB, ExampleStart, ExampleEnd));
+
+            await ShouldHaveStatusesAsync("409+409", round, responses);
+        }
+    }
+
+    private static async Task ShouldHaveStatusesAsync(string expected, int round, HttpResponseMessage[] responses)
+    {
+        string statuses = string.Join('+', responses.Select(r => (int)r.StatusCode).Order());
+        statuses.ShouldBe(
+            expected,
+            $"第 {round} 輪：{await responses[0].Content.ReadAsStringAsync()} {await responses[1].Content.ReadAsStringAsync()}");
+    }
+
     [Fact]
     public async Task 取消與改期並行_改期先完成_兩個都回200_最終是已取消且為改期後時段()
     {

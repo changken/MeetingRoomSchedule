@@ -98,22 +98,31 @@ public sealed class CreateBookingOverlapTests(IntegrationTestWebAppFactory facto
     [Fact]
     public async Task 兩人並行預約同一格_只有一人成功_另一人收到409_DB只有一筆Active()
     {
-        // 範例 2.5
+        // 範例 2.5。只送一組不一定撞得到同時寫入，所以換新的 Room 重複多輪：
+        // 寫入沒有排隊時兩個交易會 deadlock（40P01），輸家拿到 500 而不是 409
         _factory.Clock.SetUtcNow(ExampleNow);
-        Guid roomId = await _factory.CreateBookableRoomAsync();
         (_, string aliceToken) = await _factory.CreateEmployeeAndTokenAsync("Alice");
         (_, string bobToken) = await _factory.CreateEmployeeAndTokenAsync("Bob");
 
-        HttpResponseMessage[] responses = await Task.WhenAll(
-            HttpClient.PostBookingAsync(aliceToken, roomId, ExampleStart, ExampleEnd, "A 的會"),
-            HttpClient.PostBookingAsync(bobToken, roomId, ExampleStart, ExampleEnd, "B 的會"));
+        for (int round = 0; round < 20; round++)
+        {
+            Guid roomId = await _factory.CreateBookableRoomAsync();
 
-        HttpResponseMessage winner = responses.Single(r => r.StatusCode == HttpStatusCode.Created);
-        HttpResponseMessage loser = responses.Single(r => r.StatusCode == HttpStatusCode.Conflict);
-        Guid winnerId = (await winner.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
-        JsonElement body = await loser.Content.ReadFromJsonAsync<JsonElement>();
-        body.GetProperty("conflictingBooking").GetProperty("id").GetGuid().ShouldBe(winnerId);
-        (await CountActiveBookingsAsync(roomId)).ShouldBe(1);
+            HttpResponseMessage[] responses = await Task.WhenAll(
+                HttpClient.PostBookingAsync(aliceToken, roomId, ExampleStart, ExampleEnd, "A 的會"),
+                HttpClient.PostBookingAsync(bobToken, roomId, ExampleStart, ExampleEnd, "B 的會"));
+
+            string statuses = string.Join('+', responses.Select(r => (int)r.StatusCode).Order());
+            statuses.ShouldBe(
+                "201+409",
+                $"第 {round} 輪：{await responses[0].Content.ReadAsStringAsync()} {await responses[1].Content.ReadAsStringAsync()}");
+            HttpResponseMessage winner = responses.Single(r => r.StatusCode == HttpStatusCode.Created);
+            HttpResponseMessage loser = responses.Single(r => r.StatusCode == HttpStatusCode.Conflict);
+            Guid winnerId = (await winner.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+            JsonElement body = await loser.Content.ReadFromJsonAsync<JsonElement>();
+            body.GetProperty("conflictingBooking").GetProperty("id").GetGuid().ShouldBe(winnerId);
+            (await CountActiveBookingsAsync(roomId)).ShouldBe(1);
+        }
     }
 
     private async Task<int> CountActiveBookingsAsync(Guid roomId)

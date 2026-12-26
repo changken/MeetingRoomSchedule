@@ -85,10 +85,12 @@ public static class CreateBooking
                     : Result.Failure<Response>(BookingErrors.IdempotencyKeyConflict());
             }
 
-            // 1. FOR SHARE 鎖住 Room（ADR 0003）：和停用／調整容量的 FOR UPDATE 互相排隊。
-            //    FOR SHARE 不能再被 LINQ 包成子查詢，所以先 ToListAsync 再取單筆。
+            // 1. FOR NO KEY UPDATE 鎖住 Room（ADR 0003）：和停用／調整容量的 FOR UPDATE 互相排隊，
+            //    同一間 Room 的建立和改期也彼此排隊。兩個交易同時寫入重疊時段會在 exclusion
+            //    constraint 上互等（40P01），排隊後輸家才會拿到 23P01。防重疊本身仍只靠 constraint。
+            //    鎖定子句不能再被 LINQ 包成子查詢，所以先 ToListAsync 再取單筆。
             List<Room> rooms = await dbContext.Set<Room>()
-                .FromSql($"SELECT * FROM meeting.rooms WHERE id = {command.RoomId} FOR SHARE")
+                .FromSql($"SELECT * FROM meeting.rooms WHERE id = {command.RoomId} FOR NO KEY UPDATE")
                 .ToListAsync(cancellationToken);
 
             Room? room = rooms.SingleOrDefault();

@@ -15,8 +15,17 @@
     "gen:api": "openapi-typescript http://localhost:5000/openapi/v1.json -o src/api/schema.d.ts"
   },
   "dependencies": {
+    "@fullcalendar/bootstrap5": "6.1.22",
+    "@fullcalendar/core": "6.1.22",
+    "@fullcalendar/daygrid": "6.1.22",
+    "@fullcalendar/interaction": "6.1.22",
+    "@fullcalendar/list": "6.1.22",
+    "@fullcalendar/luxon3": "6.1.22",
+    "@fullcalendar/timegrid": "6.1.22",
+    "@fullcalendar/vue3": "6.1.22",
     "@supabase/supabase-js": "^2.119.0",
     "bootstrap": "^5.3.9",
+    "luxon": "^3.7.2",
     "openapi-fetch": "^0.17.0",
     "pinia": "^4.1.0",
     "vue": "^3.5.44",

@@ -173,7 +173,7 @@ function buildCleanupInstructions(uncancelledBookings, targetDate) {
     )
   }
   lines.push(
-    '清理方式：以公開 Employee 帳號（或 Admin）登入前端，到「我的預約」或該會議室的「看時程」搜尋 [smoke] 前綴，若仍為「已預約（confirmed）」請點擊「取消」並確認。',
+    `清理方式：以公開 Employee 帳號（或 Admin）登入前端，到「我的預約」切到「清單」，或開啟該會議室的「看時程」並切到包含 ${targetDate} 的那一週，尋找 [smoke] 前綴，若仍為「已預約（confirmed）」請點擊「取消」並確認。`,
     `依據 ADR 0003，若未手動取消，上述預約會維持佔用到 ${targetDate} 10:15（Asia/Taipei），之後才由未報到釋放（No-show Release）自動釋放。`,
   )
   return lines.join('\n')

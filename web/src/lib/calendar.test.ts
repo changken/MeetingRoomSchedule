@@ -1,18 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { bookingEvent, calendarSettings, canSelect, statusLabel, weekRange } from './calendar'
-
-const rules = {
-  slotMinutes: 15,
-  minDurationMinutes: 15,
-  maxDurationMinutes: 240,
-  bookingHorizonDays: 30,
-  openingTime: '08:00',
-  closingTime: '20:00',
-  timeZone: 'Asia/Taipei',
-  openDays: [1, 2, 3, 4, 5],
-  checkInOpensBeforeMinutes: 10,
-  checkInDeadlineMinutes: 15,
-}
+import { statusLabel } from './bookingStatus'
+import { bookingEvent, calendarSettings, canSelect, weekRange } from './calendar'
+import { rules } from '../test/rules'
 
 describe('週的起訖（週一到下週一，半開）', () => {
   it('週中的日期取包含它的那一週', () => {
@@ -95,6 +84,14 @@ describe('拖拉選取能不能帶到建立預約', () => {
     expect(canSelect(at('07:45'), at('09:00'), early, rules)).toBe(false)
     expect(can(at('19:00'), at('20:00'))).toBe(true)
     expect(can(at('19:30'), at('20:15'))).toBe(false)
+  })
+
+  it('超過預約期限不行，期限當天整天都可以（和建立預約的日期上限一致）', () => {
+    // 2026-11-17（週二）起 30 天是 12/17（週四）
+    const today = at('09:00', '2026-11-17')
+    const on = (date: string) => canSelect(at('19:00', date), at('20:00', date), today, rules)
+    expect(on('2026-12-17')).toBe(true)
+    expect(on('2026-12-18')).toBe(false)
   })
 
   it('不開放的星期不行', () => {

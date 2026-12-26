@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Organizer 對自己預約能做的動作按鈕，清單列和詳細內容的 Modal 共用；要不要顯示由 bookingActions 決定
+// Organizer 對自己預約能做的動作按鈕，清單列和兩個畫面的詳細內容 Modal 共用；要不要顯示由 bookingActions 決定
 import type { ActionAvailability } from '../lib/bookingActions'
 
 defineProps<{ actions: ActionAvailability; busy: boolean }>()

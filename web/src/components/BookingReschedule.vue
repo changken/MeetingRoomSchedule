@@ -11,7 +11,10 @@ import AsyncState from './AsyncState.vue'
 import BookingForm, { type BookingFormValue } from './BookingForm.vue'
 
 // 改期：重用建立預約的表單並帶入現值，主題唯讀。改期後還是同一筆預約（Id 不變）
-const props = defineProps<{ booking: components['schemas']['GetMyBookingsResponse'] }>()
+// backLabel 是回到原畫面那顆按鈕的文字，會議室時程和我的預約不同
+const props = withDefaults(defineProps<{ booking: components['schemas']['GetMyBookingsResponse']; backLabel?: string }>(), {
+  backLabel: '回到我的預約',
+})
 const emit = defineEmits<{ done: []; cancel: [] }>()
 
 const rulesStore = useRulesStore()
@@ -82,5 +85,5 @@ onMounted(setup.run)
       @submit="submit"
     />
   </AsyncState>
-  <button type="button" class="btn btn-link mt-2" data-testid="reschedule-back" @click="emit('cancel')">回到我的預約</button>
+  <button type="button" class="btn btn-link mt-2" data-testid="reschedule-back" @click="emit('cancel')">{{ backLabel }}</button>
 </template>

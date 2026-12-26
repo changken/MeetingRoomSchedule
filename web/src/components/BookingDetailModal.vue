@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Booking 的詳細內容。各畫面共同的欄位在這裡；額外欄位放預設 slot（dt／dd），操作按鈕放 footer slot。
-import { statusLabel } from '../lib/calendar'
+import { statusLabel } from '../lib/bookingStatus'
 import { utcToTaipeiDate, utcToTaipeiTime } from '../lib/taipei'
 import AppModal from './AppModal.vue'
 

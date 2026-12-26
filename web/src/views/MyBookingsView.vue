@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { api } from '../api/client'
 import type { components } from '../api/schema'
 import { unwrap } from '../api/unwrap'
@@ -12,10 +12,10 @@ import CalendarToolbar from '../components/CalendarToolbar.vue'
 import CancelDialog from '../components/CancelDialog.vue'
 import WeekCalendar from '../components/WeekCalendar.vue'
 import { useAsync } from '../composables/useAsync'
+import { useBookingActions } from '../composables/useBookingActions'
 import { useCalendarQuery } from '../composables/useCalendarQuery'
-import { availableActions } from '../lib/bookingActions'
-import { bookingEvent, statusLabel, weekRange } from '../lib/calendar'
-import { currentTime } from '../lib/clock'
+import { isActive, statusLabel } from '../lib/bookingStatus'
+import { bookingEvent, weekRange } from '../lib/calendar'
 import { isRealDate } from '../lib/searchQuery'
 import { addDays, utcToTaipeiDate, utcToTaipeiTime } from '../lib/taipei'
 import { useRulesStore } from '../stores/rules'
@@ -42,10 +42,28 @@ const dateOrNone = (value: string | undefined) => (value && isRealDate(value) ? 
 const listFrom = computed(() => dateOrNone(fromParam.value))
 const listTo = computed(() => dateOrNone(toParam.value))
 
-// 按鈕顯示條件要跟著時間走，所以載入時和定時都更新「現在」
-const now = ref(currentTime())
-const timer = setInterval(() => (now.value = currentTime()), 30_000)
-onUnmounted(() => clearInterval(timer))
+// Modal、報到、取消、改期的狀態和會議室時程共用。items 和 list 在下面才宣告，這裡只在之後才會呼叫到
+const {
+  touch,
+  openId,
+  opened,
+  open,
+  close,
+  actionsFor,
+  openedHasAction,
+  actionError,
+  busyId,
+  checkIn,
+  cancelling,
+  startCancel,
+  cancelDone,
+  rescheduling,
+  startReschedule,
+  rescheduled,
+} = useBookingActions<MyBooking>(
+  () => items.value,
+  () => list.run(),
+)
 
 const list = useAsync(async () => {
   const query =
@@ -58,18 +76,16 @@ const list = useAsync(async () => {
           // API 的 to 不含當天
           to: listTo.value && addDays(listTo.value, 1),
         }
-  const [rules, result] = await Promise.all([
+  const [, result] = await Promise.all([
     rulesStore.load(),
     unwrap(api.GET('/bookings/mine', { params: { query } })),
   ])
-  now.value = currentTime()
-  return { rules, ...result }
+  touch()
+  return result
 })
 
 // 只在週的資料到齊後提示；載入中手上還是上一次（可能是清單）的結果
 const tooMany = computed(() => mode.value === 'week' && !list.loading.value && !!list.data.value?.hasNextPage)
-
-const openId = ref<string | null>(null)
 
 // 切換模式、換週、改清單的日期篩選才重新載入，並回到第一頁
 watch(
@@ -84,78 +100,17 @@ watch(
 
 const items = computed(() => list.data.value?.items ?? [])
 const events = computed(() =>
-  (hideInactive.value ? items.value.filter((b) => b.status !== 'cancelled' && b.status !== 'released') : items.value).map((b) =>
-    // 這裡跨所有會議室，標題要帶會議室名稱
-    bookingEvent({ id: b.id, subject: `${b.room.name}・${b.subject}`, status: b.status, start: b.start, end: b.end }),
+  (hideInactive.value ? items.value.filter((b) => isActive(b.status)) : items.value).map((b) =>
+    bookingEvent({ id: b.id, subject: b.subject, roomName: b.room.name, status: b.status, start: b.start, end: b.end }),
   ),
 )
 
-function setDate(name: 'from' | 'to', event: Event) {
+function setFilterDate(name: 'from' | 'to', event: Event) {
   if (event.target instanceof HTMLInputElement) setQuery({ [name]: event.target.value || undefined })
 }
 
 function go(delta: number) {
   page.value += delta
-  void list.run()
-}
-
-function actionsFor(b: MyBooking) {
-  const rules = list.data.value?.rules
-  return rules ? availableActions(b, rules, now.value) : { checkIn: false, reschedule: false, cancel: false }
-}
-
-// 報到、取消、改期後都重新載入，畫面以後端的狀態為準
-const actionError = ref<string | null>(null)
-const busyId = ref<string | null>(null)
-
-// 從沒過濾過的 items 找：重新載入後變成已釋放、又勾了隱藏時，Modal 和錯誤訊息不能跟著消失
-const opened = computed(() => items.value.find((b) => b.id === openId.value) ?? null)
-const openedHasAction = computed(() => !!opened.value && Object.values(actionsFor(opened.value)).some(Boolean))
-
-function open(id: string) {
-  now.value = currentTime()
-  actionError.value = null
-  openId.value = id
-}
-function close() {
-  actionError.value = null
-  openId.value = null
-}
-
-async function checkIn(b: MyBooking) {
-  busyId.value = b.id
-  actionError.value = null
-  try {
-    await unwrap(api.POST('/bookings/{id}/check-in', { params: { path: { id: b.id } } }))
-  } catch (e) {
-    actionError.value = e instanceof Error ? e.message : '發生未知錯誤'
-  }
-  // 重新載入完才解除停用，否則 Modal 裡還是舊狀態的按鈕能再按一次。run 會自己接住錯誤
-  await list.run()
-  busyId.value = null
-}
-
-const cancelling = ref<MyBooking | null>(null)
-
-function startCancel(b: MyBooking) {
-  close()
-  cancelling.value = b
-}
-
-function cancelDone() {
-  cancelling.value = null
-  void list.run()
-}
-
-const rescheduling = ref<MyBooking | null>(null)
-
-function startReschedule(b: MyBooking) {
-  close()
-  rescheduling.value = b
-}
-
-function rescheduled() {
-  rescheduling.value = null
   void list.run()
 }
 </script>
@@ -188,11 +143,11 @@ function rescheduled() {
       <div v-if="mode === 'list'" class="d-flex flex-wrap gap-2 my-2">
         <label class="form-label mb-0">
           起日（台北時間）
-          <input class="form-control form-control-sm" type="date" data-testid="filter-from" :value="listFrom" @change="setDate('from', $event)" />
+          <input class="form-control form-control-sm" type="date" data-testid="filter-from" :value="listFrom" @change="setFilterDate('from', $event)" />
         </label>
         <label class="form-label mb-0">
           訖日（含當天）
-          <input class="form-control form-control-sm" type="date" data-testid="filter-to" :value="listTo" @change="setDate('to', $event)" />
+          <input class="form-control form-control-sm" type="date" data-testid="filter-to" :value="listTo" @change="setFilterDate('to', $event)" />
         </label>
       </div>
       <div v-if="tooMany" class="alert alert-warning" role="alert" data-testid="too-many">本週預約過多，請改用清單</div>

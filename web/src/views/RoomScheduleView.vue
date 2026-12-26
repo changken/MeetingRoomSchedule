@@ -10,7 +10,7 @@ import CancelDialog from '../components/CancelDialog.vue'
 import { useAsync } from '../composables/useAsync'
 import { canCancel } from '../lib/bookingActions'
 import { currentTime } from '../lib/clock'
-import { utcToTaipeiDate, utcToTaipeiTime } from '../lib/taipei'
+import { addDays, utcToTaipeiDate, utcToTaipeiTime } from '../lib/taipei'
 import { useRulesStore } from '../stores/rules'
 import { useSessionStore } from '../stores/session'
 
@@ -30,7 +30,12 @@ const schedule = useAsync(async () => {
   // 規則參數只有管理員的取消按鈕要用（判斷報到截止前），員工不必多打一個請求
   const [rooms, items, rules] = await Promise.all([
     unwrap(api.GET('/rooms')),
-    unwrap(api.GET('/rooms/{id}/schedule', { params: { path: { id: roomId.value }, query: { date: date.value } } })),
+    // API 收半開區間 [from, to)，看單日就是 [date, date+1)
+    unwrap(
+      api.GET('/rooms/{id}/schedule', {
+        params: { path: { id: roomId.value }, query: { from: date.value, to: addDays(date.value, 1) } },
+      }),
+    ),
     session.me?.role === 'admin' ? rulesStore.load() : Promise.resolve(null),
   ])
   now.value = currentTime()

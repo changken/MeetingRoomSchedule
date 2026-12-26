@@ -35,6 +35,13 @@ export function utcToTaipeiTime(instant: string | Date): string {
   return `${p.hour}:${p.minute}`
 }
 
+/** 日期（YYYY-MM-DD）加減天數，純日曆運算，不受時區影響。 */
+export function addDays(date: string, days: number): string {
+  const result = new Date(`${date}T00:00:00Z`)
+  result.setUTCDate(result.getUTCDate() + days)
+  return result.toISOString().slice(0, 10)
+}
+
 /** 台北日期（YYYY-MM-DD）是星期幾，0 = 星期日，與規則端點的 openDays 同一套。 */
 export function weekdayOf(date: string): number {
   return new Date(`${date}T00:00:00Z`).getUTCDay()

@@ -56,7 +56,7 @@ describe('會議室時程', () => {
     expect(text).toContain('Alice')
     expect(text).toContain('已預約')
     expect(get).toHaveBeenCalledWith('/rooms/{id}/schedule', {
-      params: { path: { id: 'r1' }, query: { date: '2026-11-20' } },
+      params: { path: { id: 'r1' }, query: { from: '2026-11-20', to: '2026-11-21' } },
     })
   })
 

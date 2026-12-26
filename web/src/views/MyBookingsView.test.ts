@@ -492,6 +492,18 @@ describe('我的預約：詳細內容', () => {
     expect(actionIds(wrapper)).toEqual([])
   })
 
+  it('報到後重新載入完之前，Modal 的報到按鈕不能再按', async () => {
+    respond([booking(checkInable)])
+    const wrapper = await openFromWeek()
+    get.mockImplementation(() => new Promise(() => {}))
+    const button = () => modal(wrapper).find('[data-testid="check-in"]')
+    await button().trigger('click')
+    await flushPromises()
+    expect((button().element as HTMLButtonElement).disabled).toBe(true)
+    await button().trigger('click')
+    expect(post).toHaveBeenCalledTimes(1)
+  })
+
   it('報到被擋時 Modal 內顯示後端的 detail，勾了隱藏、重新載入後變已釋放也不會消失', async () => {
     respond([booking(checkInable)])
     post.mockResolvedValue({ error: { detail: '預約已被釋放' }, response: { ok: false, status: 409 } })

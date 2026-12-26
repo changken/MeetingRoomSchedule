@@ -129,10 +129,10 @@ async function checkIn(b: MyBooking) {
     await unwrap(api.POST('/bookings/{id}/check-in', { params: { path: { id: b.id } } }))
   } catch (e) {
     actionError.value = e instanceof Error ? e.message : '發生未知錯誤'
-  } finally {
-    busyId.value = null
   }
+  // 重新載入完才解除停用，否則 Modal 裡還是舊狀態的按鈕能再按一次。run 會自己接住錯誤
   await list.run()
+  busyId.value = null
 }
 
 const cancelling = ref<MyBooking | null>(null)

@@ -4,8 +4,8 @@ import { statusLabel } from '../lib/calendar'
 import { utcToTaipeiDate, utcToTaipeiTime } from '../lib/taipei'
 import AppModal from './AppModal.vue'
 
-// start、end 是 API 的 UTC ISO 字串
-defineProps<{ subject: string; roomName: string; start: string; end: string; status: string }>()
+// start、end 是 API 的 UTC ISO 字串；error 是動作被擋下時後端的 detail
+defineProps<{ subject: string; roomName: string; start: string; end: string; status: string; error?: string | null }>()
 const emit = defineEmits<{ close: [] }>()
 </script>
 
@@ -22,6 +22,7 @@ const emit = defineEmits<{ close: [] }>()
       <dd class="col-8">{{ statusLabel(status) }}</dd>
       <slot />
     </dl>
+    <div v-if="error" class="alert alert-danger mt-3 mb-0" role="alert" data-testid="modal-error">{{ error }}</div>
     <template v-if="$slots.footer" #footer><slot name="footer" /></template>
   </AppModal>
 </template>

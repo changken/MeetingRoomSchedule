@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { api } from '../api/client'
@@ -60,17 +60,25 @@ function respond(items: unknown[], extra: Record<string, unknown> = {}) {
   })
 }
 
-async function mountPage() {
+// 預設掛清單模式；週檢視的測試自己給網址
+async function mountPage(url = '/bookings/mine?date=2026-11-20&view=list') {
   const pinia = createPinia()
   setActivePinia(pinia)
   useSessionStore().status = 'employee'
   const router = createAppRouter(createMemoryHistory())
-  await router.push('/bookings/mine')
+  await router.push(url)
   await router.isReady()
   const wrapper = mount(MyBookingsView, { global: { plugins: [pinia, router] } })
   await flushPromises()
-  return wrapper
+  return Object.assign(wrapper, { router })
 }
+
+type Page = Awaited<ReturnType<typeof mountPage>>
+const WEEK_URL = '/bookings/mine?date=2026-11-20&view=week'
+const bookingQueries = () =>
+  get.mock.calls.filter(([path]) => path === '/bookings/mine').map(([, options]) => options.params.query)
+
+enableAutoUnmount(afterEach)
 
 describe('我的預約', () => {
   beforeEach(() => {
@@ -255,5 +263,376 @@ describe('改期', () => {
     expect(conflict.text()).toContain('面試')
     expect(conflict.text()).toContain('Bob')
     expect((wrapper.find('[data-testid="period-start"]').element as HTMLSelectElement).value).toBe('11:00')
+  })
+})
+
+describe('我的預約：週檢視', () => {
+  beforeEach(() => {
+    get.mockReset()
+    post.mockReset()
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW })
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('查網址日期那一週的全部狀態，事件看得到會議室、主題和台北時間', async () => {
+    respond([booking(), booking({ id: 'b2', status: 'released', subject: '面試', room: { id: 'r2', name: '小會議室' } })])
+    const wrapper = await mountPage(WEEK_URL)
+    expect(bookingQueries()).toEqual([{ from: '2026-11-16', to: '2026-11-23', page: 1, pageSize: 100 }])
+    expect(wrapper.find('[data-testid="week-label"]').text()).toBe('2026-11-16 – 2026-11-22')
+    const events = wrapper.findAll('.fc-timeGridWeek-view .fc-event')
+    expect(events).toHaveLength(2)
+    const first = events.find((e) => e.text().includes('週會'))!
+    expect(first.text()).toContain('大會議室')
+    expect(first.text()).toContain('11:00')
+    const released = events.find((e) => e.text().includes('面試'))!
+    expect(released.text()).toContain('小會議室')
+    expect(released.classes()).toContain('text-decoration-line-through')
+  })
+
+  it('上一週、下一週、今天改網址的日期並查那一週；同一週內換日期不重查', async () => {
+    respond([])
+    const wrapper = await mountPage(WEEK_URL)
+    await wrapper.find('[data-testid="next-week"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.router.currentRoute.value.query.date).toBe('2026-11-27')
+    expect(bookingQueries().at(-1)).toEqual({ from: '2026-11-23', to: '2026-11-30', page: 1, pageSize: 100 })
+    await wrapper.find('[data-testid="prev-week"]').trigger('click')
+    await flushPromises()
+    await wrapper.find('[data-testid="this-week"]').trigger('click')
+    await flushPromises()
+    await wrapper.find('[data-testid="calendar-date"]').setValue('2026-11-18')
+    await flushPromises()
+    expect(wrapper.router.currentRoute.value.query.date).toBe('2026-11-18')
+    expect(bookingQueries()).toHaveLength(3)
+  })
+
+  it('沒有預約時週格線還在', async () => {
+    respond([])
+    const wrapper = await mountPage(WEEK_URL)
+    expect(wrapper.find('.fc-timegrid-slot').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="empty"]').exists()).toBe(false)
+  })
+
+  it('載入失敗顯示後端的 detail，可以重試', async () => {
+    get.mockImplementation(async (path: string) => {
+      if (path === '/booking-rules') return { data: rules }
+      return { error: { detail: '查詢失敗' }, response: { status: 500 } }
+    })
+    const wrapper = await mountPage(WEEK_URL)
+    expect(wrapper.text()).toContain('查詢失敗')
+    respond([booking()])
+    await wrapper.find('[data-testid="retry"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.fc-event').exists()).toBe(true)
+  })
+})
+
+describe('我的預約：週檢視與清單', () => {
+  const width = window.innerWidth
+  beforeEach(() => {
+    get.mockReset()
+    post.mockReset()
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW })
+  })
+  afterEach(() => {
+    window.innerWidth = width
+    vi.useRealTimers()
+  })
+
+  it('切到清單後改查分頁的完整歷史，收掉週切換，選擇記在網址', async () => {
+    respond([booking()])
+    const wrapper = await mountPage(WEEK_URL)
+    await wrapper.find('[data-testid="mode-list"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.router.currentRoute.value.query).toEqual({ date: '2026-11-20', view: 'list' })
+    expect(bookingQueries().at(-1)).toEqual({ page: 1, pageSize: 20 })
+    expect(wrapper.find('[data-testid="booking"]').exists()).toBe(true)
+    expect(wrapper.find('.fc').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="week-label"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="next-week"]').exists()).toBe(false)
+  })
+
+  it('畫面窄於 md 時預設清單', async () => {
+    window.innerWidth = 767
+    respond([booking()])
+    const wrapper = await mountPage('/bookings/mine')
+    expect(wrapper.router.currentRoute.value.query).toEqual({ date: '2026-11-20', view: 'list' })
+    expect(bookingQueries()).toEqual([{ page: 1, pageSize: 20 }])
+  })
+
+  it('一週拿不完時提示改用清單，清單模式不提示', async () => {
+    respond([booking()], { hasNextPage: true, totalCount: 120 })
+    const wrapper = await mountPage(WEEK_URL)
+    expect(wrapper.find('[data-testid="too-many"]').text()).toBe('本週預約過多，請改用清單')
+    await wrapper.find('[data-testid="mode-list"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="too-many"]').exists()).toBe(false)
+  })
+
+  it('一週拿得完時不提示', async () => {
+    respond([booking()])
+    const wrapper = await mountPage(WEEK_URL)
+    expect(wrapper.find('[data-testid="too-many"]').exists()).toBe(false)
+  })
+
+  const mixed = () => [
+    booking({ subject: '甲' }),
+    booking({ id: 'b2', subject: '乙', status: 'checked_in' }),
+    booking({ id: 'b3', subject: '丙', status: 'cancelled' }),
+    booking({ id: 'b4', subject: '丁', status: 'released' }),
+  ]
+  const titles = (wrapper: Page) => wrapper.findAll('.fc-event-title').map((t) => t.text().split('・')[1]).sort()
+
+  it('勾選隱藏已取消和已釋放後只剩有效預約，記在網址；取消勾選移除參數，都不重查', async () => {
+    respond(mixed())
+    const wrapper = await mountPage(WEEK_URL)
+    expect(titles(wrapper)).toHaveLength(4)
+    const toggle = wrapper.find('[data-testid="hide-inactive"]')
+
+    await toggle.setValue(true)
+    await flushPromises()
+    expect(wrapper.router.currentRoute.value.query.hideInactive).toBe('1')
+    expect(titles(wrapper)).toEqual(['乙', '甲'])
+
+    await toggle.setValue(false)
+    await flushPromises()
+    expect(wrapper.router.currentRoute.value.query).not.toHaveProperty('hideInactive')
+    expect(titles(wrapper)).toHaveLength(4)
+    expect(bookingQueries()).toHaveLength(1)
+  })
+
+  it('網址帶隱藏參數時一進來就是勾選的；清單模式沒有這個勾選，列出全部', async () => {
+    respond(mixed())
+    const wrapper = await mountPage(`${WEEK_URL}&hideInactive=1`)
+    expect((wrapper.find('[data-testid="hide-inactive"]').element as HTMLInputElement).checked).toBe(true)
+    expect(titles(wrapper)).toHaveLength(2)
+    await wrapper.find('[data-testid="mode-list"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="hide-inactive"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="booking"]')).toHaveLength(4)
+  })
+})
+
+describe('我的預約：詳細內容', () => {
+  beforeEach(() => {
+    get.mockReset()
+    post.mockReset().mockResolvedValue({ response: { ok: true, status: 200 } })
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW })
+  })
+  afterEach(() => vi.useRealTimers())
+
+  // 進了報到時窗（09:05 台北開始），但還沒開始
+  const checkInable = { start: '2026-11-20T01:05:00Z', end: '2026-11-20T02:00:00Z' }
+
+  async function openFromWeek(url = WEEK_URL) {
+    const wrapper = await mountPage(url)
+    await wrapper.find('.fc-event').trigger('click')
+    return wrapper
+  }
+  const modal = (wrapper: Page) => wrapper.find('[data-testid="modal"]')
+  const actionIds = (wrapper: Page) =>
+    ['check-in', 'reschedule', 'cancel'].filter((id) => modal(wrapper).find(`[data-testid="${id}"]`).exists())
+
+  it('點週檢視的 Booking 看到主題、會議室、台北時間的時段、狀態和預計人數', async () => {
+    respond([booking()])
+    const wrapper = await openFromWeek()
+    const text = modal(wrapper).text()
+    expect(text).toContain('週會')
+    expect(text).toContain('大會議室')
+    expect(text).toContain('2026-11-20 11:00–12:00')
+    expect(text).toContain('已預約')
+    expect(text).toMatch(/預計人數\s*4/)
+    expect(text).not.toContain('取消者')
+    await wrapper.find('[data-testid="modal-close"]').trigger('click')
+    expect(modal(wrapper).exists()).toBe(false)
+  })
+
+  it('已取消的再顯示取消者和原因', async () => {
+    respond([
+      booking({
+        status: 'cancelled',
+        cancellation: { cancelledBy: { id: 'e9', displayName: 'Dave' }, cancelledAt: '2026-11-19T00:00:00Z', reason: '會議室維修' },
+      }),
+    ])
+    const text = modal(await openFromWeek()).text()
+    expect(text).toMatch(/取消者\s*Dave/)
+    expect(text).toMatch(/原因\s*會議室維修/)
+  })
+
+  it('清單模式點主題也開同一個 Modal', async () => {
+    respond([booking()])
+    const wrapper = await mountPage()
+    await wrapper.find('[data-testid="open-booking"]').trigger('click')
+    expect(modal(wrapper).text()).toMatch(/預計人數\s*4/)
+  })
+
+  it.each([
+    ['還沒進報到時窗的已預約', {}, ['reschedule', 'cancel']],
+    ['時窗內、還沒開始', checkInable, ['check-in', 'reschedule', 'cancel']],
+    ['已經開始', { start: '2026-11-20T00:55:00Z', end: '2026-11-20T02:00:00Z' }, ['check-in', 'cancel']],
+    ['已報到', { ...checkInable, status: 'checked_in' }, []],
+    ['已取消', { status: 'cancelled' }, []],
+    ['已釋放', { status: 'released' }, []],
+  ])('按鈕：%s', async (_name, over, expected) => {
+    respond([booking(over)])
+    const wrapper = await openFromWeek()
+    expect(actionIds(wrapper)).toEqual(expected)
+    expect(modal(wrapper).find('.modal-footer').exists()).toBe(expected.length > 0)
+  })
+
+  it('報到成功後重新載入，Modal 顯示新狀態', async () => {
+    respond([booking(checkInable)])
+    const wrapper = await openFromWeek()
+    respond([booking({ ...checkInable, status: 'checked_in' })])
+    await modal(wrapper).find('[data-testid="check-in"]').trigger('click')
+    await flushPromises()
+    expect(post).toHaveBeenCalledWith('/bookings/{id}/check-in', { params: { path: { id: 'b1' } } })
+    expect(bookingQueries()).toHaveLength(2)
+    expect(modal(wrapper).text()).toContain('已報到')
+    expect(actionIds(wrapper)).toEqual([])
+  })
+
+  it('報到被擋時 Modal 內顯示後端的 detail，勾了隱藏、重新載入後變已釋放也不會消失', async () => {
+    respond([booking(checkInable)])
+    post.mockResolvedValue({ error: { detail: '預約已被釋放' }, response: { ok: false, status: 409 } })
+    const wrapper = await openFromWeek(`${WEEK_URL}&hideInactive=1`)
+    respond([booking({ ...checkInable, status: 'released' })])
+    await modal(wrapper).find('[data-testid="check-in"]').trigger('click')
+    await flushPromises()
+    expect(modal(wrapper).find('[data-testid="modal-error"]').text()).toBe('預約已被釋放')
+    expect(modal(wrapper).text()).toContain('已釋放')
+    // 只顯示一份；關掉再開是乾淨的
+    expect(wrapper.find('[data-testid="action-error"]').exists()).toBe(false)
+  })
+
+  it('關掉 Modal 後不留舊的錯誤訊息', async () => {
+    respond([booking(checkInable)])
+    post.mockResolvedValue({ error: { detail: '預約已被釋放' }, response: { ok: false, status: 409 } })
+    const wrapper = await openFromWeek()
+    await modal(wrapper).find('[data-testid="check-in"]').trigger('click')
+    await flushPromises()
+    await wrapper.find('[data-testid="modal-close"]').trigger('click')
+    expect(wrapper.find('[data-testid="action-error"]').exists()).toBe(false)
+  })
+
+  it('取消：只留取消對話框，成功後重新載入週檢視', async () => {
+    respond([booking()])
+    const wrapper = await openFromWeek()
+    await modal(wrapper).find('[data-testid="cancel"]').trigger('click')
+    expect(wrapper.findAll('[data-testid="modal"]')).toHaveLength(1)
+    await wrapper.find('[data-testid="cancel-confirm"]').trigger('click')
+    await flushPromises()
+    expect(post).toHaveBeenCalledWith('/bookings/{id}/cancel', { params: { path: { id: 'b1' } }, body: { reason: null } })
+    expect(modal(wrapper).exists()).toBe(false)
+    expect(bookingQueries()).toHaveLength(2)
+  })
+
+  it('改期：進改期表單，回來還是同一週的週檢視', async () => {
+    respond([booking()])
+    const wrapper = await openFromWeek()
+    await modal(wrapper).find('[data-testid="reschedule"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('h1').text()).toBe('改期')
+    expect((wrapper.find('[data-testid="period-start"]').element as HTMLSelectElement).value).toBe('11:00')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find('h1').text()).toBe('我的預約')
+    expect(wrapper.find('.fc-timeGridWeek-view .fc-event').exists()).toBe(true)
+    expect(bookingQueries().at(-1)).toEqual({ from: '2026-11-16', to: '2026-11-23', page: 1, pageSize: 100 })
+  })
+})
+
+describe('我的預約：清單的日期篩選', () => {
+  const LIST_URL = '/bookings/mine?date=2026-11-20&view=list'
+  beforeEach(() => {
+    get.mockReset()
+    post.mockReset()
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW })
+  })
+  afterEach(() => vi.useRealTimers())
+
+  const input = (wrapper: Page, id: 'from' | 'to') => wrapper.find(`[data-testid="filter-${id}"]`)
+  async function fill(wrapper: Page, id: 'from' | 'to', value: string) {
+    await input(wrapper, id).setValue(value)
+    await flushPromises()
+  }
+
+  it('起訖日期記在網址，畫面的訖日包含當天，送出時換成半開區間的 to', async () => {
+    respond([booking()])
+    const wrapper = await mountPage(LIST_URL)
+    await fill(wrapper, 'from', '2026-11-01')
+    expect(bookingQueries().at(-1)).toEqual({ page: 1, pageSize: 20, from: '2026-11-01' })
+    await fill(wrapper, 'to', '2026-11-30')
+    expect(wrapper.router.currentRoute.value.query).toMatchObject({ from: '2026-11-01', to: '2026-11-30' })
+    expect(bookingQueries().at(-1)).toEqual({ page: 1, pageSize: 20, from: '2026-11-01', to: '2026-12-01' })
+    expect(bookingQueries()).toHaveLength(3)
+  })
+
+  it('只帶訖日；起訖同一天也查得到那一天', async () => {
+    respond([booking()])
+    const wrapper = await mountPage(`${LIST_URL}&to=2026-12-31`)
+    expect(bookingQueries()).toEqual([{ page: 1, pageSize: 20, to: '2027-01-01' }])
+    await fill(wrapper, 'from', '2026-12-31')
+    expect(bookingQueries().at(-1)).toEqual({ page: 1, pageSize: 20, from: '2026-12-31', to: '2027-01-01' })
+  })
+
+  it('清空日期會移除網址參數', async () => {
+    respond([booking()])
+    const wrapper = await mountPage(`${LIST_URL}&from=2026-11-01&to=2026-11-30`)
+    expect((input(wrapper, 'from').element as HTMLInputElement).value).toBe('2026-11-01')
+    expect((input(wrapper, 'to').element as HTMLInputElement).value).toBe('2026-11-30')
+    await fill(wrapper, 'from', '')
+    expect(wrapper.router.currentRoute.value.query).not.toHaveProperty('from')
+    await fill(wrapper, 'to', '')
+    expect(wrapper.router.currentRoute.value.query).not.toHaveProperty('to')
+    expect(bookingQueries().at(-1)).toEqual({ page: 1, pageSize: 20 })
+  })
+
+  it('換頁保留篩選；篩選改變回到第一頁，只查一次', async () => {
+    respond([booking()], { hasNextPage: true, totalCount: 45 })
+    const wrapper = await mountPage(`${LIST_URL}&from=2026-11-01`)
+    await wrapper.find('[data-testid="next"]').trigger('click')
+    await flushPromises()
+    expect(bookingQueries().at(-1)).toEqual({ page: 2, pageSize: 20, from: '2026-11-01' })
+    await fill(wrapper, 'to', '2026-11-30')
+    expect(bookingQueries().at(-1)).toEqual({ page: 1, pageSize: 20, from: '2026-11-01', to: '2026-12-01' })
+    expect(bookingQueries()).toHaveLength(3)
+  })
+
+  it('不合法的日期當作沒帶', async () => {
+    respond([booking()])
+    await mountPage(`${LIST_URL}&from=abc&to=2026-02-30`)
+    expect(bookingQueries()).toEqual([{ page: 1, pageSize: 20 }])
+  })
+
+  it('篩選後沒有資料時說明是這段期間沒有', async () => {
+    respond([])
+    const wrapper = await mountPage(`${LIST_URL}&from=2026-11-01`)
+    expect(wrapper.find('[data-testid="empty"]').text()).toBe('這段期間沒有預約')
+  })
+
+  it('起日晚於訖日時顯示後端的 detail，日期欄位還在可以改', async () => {
+    get.mockImplementation(async (path: string) => {
+      if (path === '/booking-rules') return { data: rules }
+      return { error: { detail: 'from 必須早於 to' }, response: { status: 400 } }
+    })
+    const wrapper = await mountPage(`${LIST_URL}&from=2026-11-30&to=2026-11-01`)
+    expect(wrapper.text()).toContain('from 必須早於 to')
+    respond([booking()])
+    await fill(wrapper, 'to', '2026-12-31')
+    expect(wrapper.find('[data-testid="booking"]').exists()).toBe(true)
+  })
+
+  it('日期篩選只影響清單：週檢視照週查，離開這一頁不再查', async () => {
+    respond([booking()])
+    const wrapper = await mountPage(`${WEEK_URL}&from=2026-01-01`)
+    expect(bookingQueries()).toEqual([{ from: '2026-11-16', to: '2026-11-23', page: 1, pageSize: 100 }])
+    expect(input(wrapper, 'from').exists()).toBe(false)
+    await wrapper.find('[data-testid="mode-list"]').trigger('click')
+    await flushPromises()
+    const count = bookingQueries().length
+    await wrapper.router.push('/rooms')
+    await flushPromises()
+    expect(bookingQueries()).toHaveLength(count)
   })
 })

@@ -37,6 +37,8 @@ const options = computed<CalendarOptions>(() => ({
   initialView: props.mode === 'list' ? 'listWeek' : 'timeGridWeek',
   initialDate: props.date,
   allDaySlot: false,
+  // 我的預約裡已取消和有效的預約可能同時段，並排才看得清楚
+  slotEventOverlap: false,
   height: 'auto',
   now: () => currentTime(),
   eventTimeFormat: timeFormat,

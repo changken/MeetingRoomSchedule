@@ -30,7 +30,17 @@ export function useCalendarQuery() {
     return value === 'week' || value === 'list' ? value : defaultMode
   })
 
-  function setQuery(patch: Record<string, string>) {
+  // 畫面自己的其他網址參數；沒帶是 undefined
+  function param(name: string) {
+    return computed<string | undefined>((previous) => {
+      if (!active()) return previous
+      const value = route.query[name]
+      return typeof value === 'string' ? value : undefined
+    })
+  }
+
+  // 值給 undefined 代表移除那個參數
+  function setQuery(patch: Record<string, string | undefined>) {
     void router.replace({ query: { ...route.query, ...patch } })
   }
 
@@ -45,5 +55,5 @@ export function useCalendarQuery() {
     { immediate: true },
   )
 
-  return { date, mode, setQuery }
+  return { date, mode, param, setQuery }
 }

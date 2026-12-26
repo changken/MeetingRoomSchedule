@@ -6,7 +6,8 @@ import { weekRange } from '../lib/calendar'
 import { currentTime } from '../lib/clock'
 import { addDays, utcToTaipeiDate } from '../lib/taipei'
 
-const props = defineProps<{ date: string; mode: CalendarMode }>()
+// hideWeek：清單是分頁歷史、不分週時，收掉週的切換和週範圍
+const props = defineProps<{ date: string; mode: CalendarMode; hideWeek?: boolean }>()
 const emit = defineEmits<{ 'update:date': [date: string]; 'update:mode': [mode: CalendarMode] }>()
 
 const modes: { value: CalendarMode; label: string }[] = [
@@ -27,7 +28,7 @@ function pick(value: string) {
 
 <template>
   <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-2">
-    <div class="d-flex flex-wrap align-items-end gap-2">
+    <div v-if="!hideWeek" class="d-flex flex-wrap align-items-end gap-2">
       <div class="btn-group btn-group-sm">
         <button type="button" class="btn btn-outline-secondary" data-testid="prev-week" @click="emit('update:date', addDays(date, -7))">上一週</button>
         <button type="button" class="btn btn-outline-secondary" data-testid="this-week" @click="emit('update:date', utcToTaipeiDate(currentTime()))">今天</button>
@@ -38,7 +39,7 @@ function pick(value: string) {
         <input class="form-control form-control-sm" type="date" data-testid="calendar-date" :value="date" @change="pick(($event.target as HTMLInputElement).value)" />
       </label>
     </div>
-    <div class="btn-group btn-group-sm">
+    <div class="btn-group btn-group-sm ms-auto">
       <button
         v-for="m in modes"
         :key="m.value"
@@ -53,5 +54,5 @@ function pick(value: string) {
       </button>
     </div>
   </div>
-  <div class="fw-bold" data-testid="week-label">{{ label }}</div>
+  <div v-if="!hideWeek" class="fw-bold" data-testid="week-label">{{ label }}</div>
 </template>

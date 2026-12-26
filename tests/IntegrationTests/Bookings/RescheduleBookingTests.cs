@@ -448,7 +448,8 @@ public sealed class RescheduleBookingTests(IntegrationTestWebAppFactory factory)
     [Fact]
     public async Task 兩筆預約並行互換Room_兩邊都收到409()
     {
-        // 兩邊的目標 Room 不同，只鎖目標 Room 擋不住，要連原本的 Room 一起鎖
+        // 兩邊的目標 Room 不同，只鎖目標 Room 擋不住：各自的 constraint 檢查會看到對方尚未提交的
+        // UPDATE 舊版本而等它結束（40P01），不是直接回 23P01。要連原本的 Room 一起鎖
         _factory.Clock.SetUtcNow(ExampleNow);
         (Employee alice, string aliceToken) = await _factory.CreateEmployeeAndTokenAsync("Alice");
         (Employee bob, string bobToken) = await _factory.CreateEmployeeAndTokenAsync("Bob");

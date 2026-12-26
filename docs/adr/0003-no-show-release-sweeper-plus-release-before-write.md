@@ -40,3 +40,5 @@ Booking 過了 Check-in Window（開始後 15 分鐘）還沒報到，要變成 
 原因：兩個交易同時寫入重疊時段時，exclusion constraint 會讓它們互等，PostgreSQL 中止其中一個（`40P01`），輸家收到 500 而不是 409。並行測試量到建立約 35%、改期約 18% 會發生。
 
 防重疊仍然只靠 constraint（ADR 0001），這裡沒有先查再寫。之後有寫入路徑漏了鎖，最壞結果是 500，不會重複預約。沒採用「捕捉 `40P01` 後重試整個交易」，因為輸家每次要多等約 1 秒的 `deadlock_timeout`。
+
+已知限制：改期的原 Room 是交易前讀的，同一筆 Booking 被並行改期時可能過期。Room 鎖本身一律依 id 順序取得，不會互等；要在 constraint 上互等，得有兩筆 Booking 同時讀到過期的原 Room、又剛好互換。沒有為此先鎖 Booking 列：先鎖 Booking 再鎖 Room，會和「持有 Room 鎖時釋放逾時 Booking」形成新的互等。

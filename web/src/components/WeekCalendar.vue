@@ -49,6 +49,8 @@ const options = computed<CalendarOptions>(() => ({
   eventClick: (arg) => emit('open', arg.event.id),
   selectable: !!props.selectAllow,
   selectMirror: true,
+  // 要實際拖動才算選取，單擊空白格不帶到建立預約
+  selectMinDistance: 5,
   selectAllow: (span) => !!props.selectAllow?.(span.start, span.end),
   select: (arg) => emit('select', arg.start, arg.end),
 }))

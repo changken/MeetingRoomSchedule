@@ -84,6 +84,19 @@ test.describe('會議室時程週檢視（mock）', () => {
     await expectBookingForm(page, '2026-11-20', '10:00', '11:00')
   })
 
+  test('單擊空白格不會跳轉，要拖拉才帶到建立預約', async ({ page }) => {
+    await openSchedule(page)
+    const scheduleUrl = page.url()
+    const cell = await cellCenter(page, '2026-11-20', '10:00')
+
+    await page.mouse.click(cell.x, cell.y)
+    expect(page.url()).toBe(scheduleUrl)
+
+    // 接著拖另一段：表單帶到的是拖拉的值，代表上面那一下單擊沒有先跳走
+    await drag(page, '2026-11-20', '13:00', '13:45')
+    await expectBookingForm(page, '2026-11-20', '13:00', '14:00')
+  })
+
   test('切換週會用新的日期範圍重新查詢，點預約看詳細內容', async ({ page }) => {
     await openSchedule(page)
     await expect(page.getByTestId('week-label')).toHaveText('2026-11-16 – 2026-11-22')

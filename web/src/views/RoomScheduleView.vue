@@ -79,12 +79,15 @@ const schedule = useAsync(async () => {
 // 換週或換會議室才重新載入；切換檢視模式、同一週內換日期不用
 watch([roomId, () => week.value.from], () => void schedule.run(), { immediate: true })
 
-// 網址一變就收掉 Modal 和改期表單：改期撞期的「看這間會議室當天的時程」連到的就是這一頁，元件不會重掛
+// 網址一變就收掉 Modal 和改期表單：改期撞期的「看這間會議室當天的時程」連到的就是這一頁，元件不會重掛。
+// 那個連結多半是同一間、同一週，上面的 watch 不會觸發，要在這裡重新載入才看得到擋住的預約
 watch(
   () => route.fullPath,
   () => {
+    const wasRescheduling = rescheduling.value !== null
     close()
     rescheduling.value = null
+    if (wasRescheduling && route.name === 'room-schedule') void schedule.run()
   },
 )
 

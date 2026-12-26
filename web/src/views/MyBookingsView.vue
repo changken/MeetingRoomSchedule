@@ -42,7 +42,8 @@ const dateOrNone = (value: string | undefined) => (value && isRealDate(value) ? 
 const listFrom = computed(() => dateOrNone(fromParam.value))
 const listTo = computed(() => dateOrNone(toParam.value))
 
-// Modal、報到、取消、改期的狀態和會議室時程共用。items 和 list 在下面才宣告，這裡只在之後才會呼叫到
+// Modal、報到、取消、改期的狀態和會議室時程共用。items 和 list 在下面才宣告，這裡只在之後才會呼叫到。
+// 傳沒過濾過的 items：重新載入後變成已釋放、又勾了隱藏時，Modal 和錯誤訊息不能跟著消失
 const {
   touch,
   openId,

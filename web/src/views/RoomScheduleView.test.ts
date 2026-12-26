@@ -398,10 +398,12 @@ describe('會議室時程：改期自己的 Booking', () => {
     const wrapper = await openReschedule({ url: '/rooms/r1/schedule?date=2026-11-20&view=week' })
     await wrapper.find('form').trigger('submit')
     await flushPromises()
+    // 擋住的那一筆是載入時程之後才建立的
+    serve([item('b1', 'me'), item('b0', 'other', 'confirmed', '2026-11-19T01:00:00Z')])
     await wrapper.find('[data-testid="conflict"] a').trigger('click')
     await flushPromises()
     expect(wrapper.find('form').exists()).toBe(false)
-    expect(wrapper.find('.fc').exists()).toBe(true)
+    expect(wrapper.text()).toContain('主題 b0')
   })
 
   it('查不到那一筆的資料時，在 Modal 顯示後端的 detail', async () => {

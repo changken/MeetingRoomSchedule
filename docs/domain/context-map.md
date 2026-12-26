@@ -37,7 +37,7 @@ flowchart LR
 
 ## 交界處的規則
 
-- Booking 讀取 Room 的停用狀態和容量時，要在同一個交易裡用 `FOR SHARE` 鎖住 Room；Room Catalog 停用 Room 或調整容量時，用 `FOR UPDATE`。這樣「停用」和「建立預約」同時發生時會排隊，不會出現停用的 Room 多出新預約
+- Booking 讀取 Room 的停用狀態和容量時，要在同一個交易裡用 `FOR NO KEY UPDATE` 鎖住 Room；Room Catalog 停用 Room 或調整容量時，用 `FOR UPDATE`。這樣「停用」和「建立預約」同時發生時會排隊，不會出現停用的 Room 多出新預約。同一間 Room 的建立和改期也因此彼此排隊（ADR 0003 補充）
 - Room Catalog 停用 Room 前，要問 Booking：這間 Room 還有沒有未來或進行中的 Active Booking？有的話就拒絕
 - 問之前，先在同一個交易裡釋放該 Room 已逾時的 Booking（見 ADR 0003 補充），否則已過截止、只是排程還沒跑的 Booking 會誤擋停用
 

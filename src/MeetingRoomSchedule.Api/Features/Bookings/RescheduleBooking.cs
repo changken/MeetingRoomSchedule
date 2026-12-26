@@ -74,12 +74,13 @@ public static class RescheduleBooking
 
             await using IDbContextTransaction transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-            // 1. FOR SHARE 鎖住目標 Room（ADR 0003），順序與建立 Booking 相同
+            // 1. FOR NO KEY UPDATE 鎖住目標 Room 和原本的 Room（ADR 0003），理由同建立 Booking。
+            //    原本的 Room 也要鎖，兩筆預約互換 Room 時才不會互等；依 id 順序鎖，避免鎖之間互等
             List<Room> rooms = await dbContext.Set<Room>()
-                .FromSql($"SELECT * FROM meeting.rooms WHERE id = {command.RoomId} FOR SHARE")
+                .FromSql($"SELECT * FROM meeting.rooms WHERE id IN ({command.RoomId}, {existing.RoomId}) ORDER BY id FOR NO KEY UPDATE")
                 .ToListAsync(cancellationToken);
 
-            Room? room = rooms.SingleOrDefault();
+            Room? room = rooms.SingleOrDefault(r => r.Id == command.RoomId);
             if (room is null)
             {
                 return Result.Failure<Response>(RoomErrors.NotFound(command.RoomId));

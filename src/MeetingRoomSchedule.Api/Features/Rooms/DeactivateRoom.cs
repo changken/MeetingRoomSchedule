@@ -26,7 +26,7 @@ public static class DeactivateRoom
             await using IDbContextTransaction transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
             // 停用前要問 Booking（context-map、ADR 0003）：用 FOR UPDATE 鎖住 Room，
-            // 和建立 Booking 的 FOR SHARE 互相排隊，兩邊同時發生只會有一邊成功。
+            // 和建立 Booking 的 FOR NO KEY UPDATE 互相排隊，兩邊同時發生只會有一邊成功。
             // FOR UPDATE 不能再被 LINQ 包成子查詢，所以先 ToListAsync 再取單筆。
             List<Room> rooms = await dbContext.Set<Room>()
                 .FromSql($"SELECT * FROM meeting.rooms WHERE id = {command.Id} FOR UPDATE")

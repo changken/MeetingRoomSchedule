@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
-import { endOptions, isOpenDay, startOptions, type BookingRules } from '../lib/slots'
+import { endOptions, isOpenDay, lastBookableDate, startOptions, type BookingRules } from '../lib/slots'
 import { currentTime } from '../lib/clock'
 import { taipeiToUtcIso, utcToTaipeiDate } from '../lib/taipei'
 
@@ -19,7 +19,7 @@ const model = defineModel<PeriodValue>({ required: true })
 const starts = computed(() => startOptions(props.rules))
 const ends = computed(() => endOptions(props.rules, model.value.start))
 const minDate = computed(() => utcToTaipeiDate(props.now))
-const maxDate = computed(() => utcToTaipeiDate(new Date(props.now.getTime() + props.rules.bookingHorizonDays * 86_400_000)))
+const maxDate = computed(() => lastBookableDate(props.rules, props.now))
 const isPast = (time: string) => !!model.value.date && new Date(taipeiToUtcIso(model.value.date, time)) <= props.now
 const closedDay = computed(() => !!model.value.date && !isOpenDay(props.rules, model.value.date))
 

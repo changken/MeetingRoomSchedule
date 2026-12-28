@@ -44,6 +44,10 @@ public static class BookingRules
 
     /// <summary>開放時間與「當天」一律以 Asia/Taipei 判斷（無日光節約時間），與請求帶的時區位移無關。</summary>
     public static readonly TimeZoneInfo TaipeiTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Taipei");
+
+    /// <summary>Asia/Taipei 某一天的 00:00 換算成 UTC；查詢的日期範圍 [from, to) 用它取得邊界。</summary>
+    public static DateTime TaipeiMidnightUtc(DateOnly date) =>
+        TimeZoneInfo.ConvertTimeToUtc(date.ToDateTime(TimeOnly.MinValue), TaipeiTimeZone);
 }
 
 public sealed class Booking : Entity

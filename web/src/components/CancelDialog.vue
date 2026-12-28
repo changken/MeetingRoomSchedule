@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 取消預約的對話框：我的預約（原因選填）和管理員在會議室時程取消別人的預約（原因必填）共用
+// 取消預約的對話框：取消自己的預約（原因選填）和管理員在會議室時程取消別人的預約（原因必填）共用
 import { computed, ref } from 'vue'
 import { api } from '../api/client'
 import { unwrap } from '../api/unwrap'

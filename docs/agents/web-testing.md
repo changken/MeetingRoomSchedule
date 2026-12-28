@@ -7,7 +7,7 @@
 | 層 | 工具 | 驗什麼 | 誰驗 |
 |---|---|---|---|
 | 邏輯與元件 | Vitest 加 Vue Test Utils | `canCheckIn` 這類判斷、表單驗證、畫面怎麼呈現後端的回應 | agent 自己跑，CI 跑 |
-| mock E2E（CI） | Playwright，攔截 Supabase 與 API 請求並回固定資料 | 登入、找空房、建立預約成功、409 衝突呈現與保留表單、重試冪等與連按防重複 | CI 與 agent 跑 |
+| mock E2E（CI） | Playwright，攔截 Supabase 與 API 請求並回固定資料 | 登入、找空房、建立預約成功、409 衝突呈現與保留表單、重試冪等與連按防重複、週檢視的滑鼠拖拉與主要操作 | CI 與 agent 跑 |
 | 真實環境主流程（agent） | browser agent 對真實部署操作（見 `docs/research/e2e-and-browser-agent.md` 與 issue #93） | 部署後真實的 Supabase、API 與前端整條線是否暢通 | 人手動觸發，不擋合併 |
 | 規則呈現與觀感 | 人 | 409 要顯示什麼、版面與文字 | 人，ticket 標 `ready-for-human` |
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { taipeiToUtcIso, utcToTaipeiDate, utcToTaipeiTime, weekdayOf } from './taipei'
+import { addDays, taipeiToUtcIso, utcToTaipeiDate, utcToTaipeiTime, weekdayOf } from './taipei'
 
 describe('台北時間和 UTC 換算', () => {
   it('台北 09:00 是 UTC 01:00', () => {
@@ -29,6 +29,12 @@ describe('台北時間和 UTC 換算', () => {
   it('不受瀏覽器時區影響', () => {
     // 結果只看 Intl 的 Asia/Taipei，所以固定在這個時間點上不論機器時區都相同
     expect(utcToTaipeiTime('2026-07-01T00:30:00Z')).toBe('08:30')
+  })
+
+  it('日期加天數可以跨月、跨年', () => {
+    expect(addDays('2026-10-31', 1)).toBe('2026-11-01')
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
+    expect(addDays('2026-11-01', -1)).toBe('2026-10-31')
   })
 
   it('星期幾：0 是星期日', () => {

@@ -578,6 +578,8 @@ export interface paths {
                 query?: {
                     page?: number | string;
                     pageSize?: number | string;
+                    from?: string;
+                    to?: string;
                 };
                 header?: never;
                 path?: never;
@@ -614,7 +616,8 @@ export interface paths {
         get: {
             parameters: {
                 query: {
-                    date: string;
+                    from: string;
+                    to: string;
                 };
                 header?: never;
                 path: {

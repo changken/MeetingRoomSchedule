@@ -1,5 +1,5 @@
 import type { components } from '../api/schema'
-import { weekdayOf } from './taipei'
+import { utcToTaipeiDate, weekdayOf } from './taipei'
 
 type RulesResponse = components['schemas']['GetBookingRulesResponse']
 
@@ -64,6 +64,11 @@ export function endOptions(rules: BookingRules, start: string): string[] {
   const from = toMinutes(start) + rules.minDurationMinutes
   const to = Math.min(toMinutes(start) + rules.maxDurationMinutes, toMinutes(rules.closingTime))
   return range(from, to, rules.slotMinutes)
+}
+
+/** 預約期限內最後一個可以選的台北日期（含整天），建立預約的日期上限和週檢視的拖拉共用。 */
+export function lastBookableDate(rules: BookingRules, now: Date): string {
+  return utcToTaipeiDate(new Date(now.getTime() + rules.bookingHorizonDays * 86_400_000))
 }
 
 /** 這一天（台北日期）是不是開放的星期。 */

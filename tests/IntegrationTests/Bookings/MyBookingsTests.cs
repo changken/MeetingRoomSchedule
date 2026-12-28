@@ -101,6 +101,109 @@ public sealed class MyBookingsTests(IntegrationTestWebAppFactory factory) : Base
         (await HttpClient.GetAsync("/bookings/mine?pageSize=101")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
+    [Theory]
+    [InlineData("from=2026-11-03", new[] { "之後", "to 開始", "to 結束", "跨日", "from 開始" })]
+    [InlineData("to=2026-11-05", new[] { "to 結束", "跨日", "from 開始", "from 結束", "之前" })]
+    [InlineData("from=2026-11-03&to=2026-11-05", new[] { "to 結束", "跨日", "from 開始" })]
+    public async Task 依日期範圍篩選Period重疊的預約(string queryString, string[] expected)
+    {
+        (Employee alice, string token) = await _factory.CreateEmployeeAndTokenAsync("Alice");
+        Room room = await _factory.CreateRoomAsync();
+        // 台北 11-03 00:00 和 11-05 00:00
+        DateTime from = new(2026, 11, 2, 16, 0, 0, DateTimeKind.Utc);
+        DateTime to = from.AddDays(2);
+        (DateTime Start, DateTime End, string Subject)[] bookings =
+        [
+            (from.AddDays(-2), from.AddDays(-2).AddHours(1), "之前"),
+            (from.AddHours(-1), from, "from 結束"),
+            (from, from.AddHours(1), "from 開始"),
+            (from.AddDays(1).AddMinutes(-30), from.AddDays(1).AddMinutes(30), "跨日"),
+            (to.AddHours(-1), to, "to 結束"),
+            (to, to.AddHours(1), "to 開始"),
+            (to.AddDays(2), to.AddDays(2).AddHours(1), "之後")
+        ];
+        foreach ((DateTime start, DateTime end, string subject) in bookings)
+        {
+            await _factory.InsertBookingAsync(room.Id, alice.Id, start, end, subject: subject);
+        }
+
+        Authenticate(token);
+
+        JsonElement body = await (await HttpClient.GetAsync($"/bookings/mine?{queryString}")).Content.ReadFromJsonAsync<JsonElement>();
+
+        body.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("subject").GetString()).ShouldBe(expected);
+        body.GetProperty("totalCount").GetInt32().ShouldBe(expected.Length);
+    }
+
+    [Fact]
+    public async Task 日期篩選包含所有狀態()
+    {
+        (Employee alice, string token) = await _factory.CreateEmployeeAndTokenAsync("Alice");
+        Room room = await _factory.CreateRoomAsync();
+        BookingStatus[] statuses =
+            [BookingStatus.Confirmed, BookingStatus.CheckedIn, BookingStatus.Cancelled, BookingStatus.Released];
+        for (int i = 0; i < statuses.Length; i++)
+        {
+            await _factory.InsertBookingAsync(room.Id, alice.Id, Ten.AddHours(i), Ten.AddHours(i + 1), statuses[i]);
+        }
+
+        Authenticate(token);
+
+        JsonElement body = await (await HttpClient.GetAsync("/bookings/mine?from=2026-11-03&to=2026-11-04"))
+            .Content.ReadFromJsonAsync<JsonElement>();
+
+        body.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("status").GetString())
+            .ShouldBe(["released", "cancelled", "checked_in", "confirmed"]);
+    }
+
+    [Fact]
+    public async Task 日期篩選和分頁一起使用()
+    {
+        (Employee alice, string token) = await _factory.CreateEmployeeAndTokenAsync("Alice");
+        Room room = await _factory.CreateRoomAsync();
+        for (int i = 0; i < 5; i++)
+        {
+            await _factory.InsertBookingAsync(room.Id, alice.Id, Ten.AddDays(i), Ten.AddDays(i).AddHours(1), subject: $"第{i}場");
+        }
+
+        Authenticate(token);
+
+        // 台北 11-04 到 11-06 三天：第1場到第3場
+        JsonElement page2 = await (await HttpClient.GetAsync("/bookings/mine?from=2026-11-04&to=2026-11-07&page=2&pageSize=2"))
+            .Content.ReadFromJsonAsync<JsonElement>();
+
+        page2.GetProperty("totalCount").GetInt32().ShouldBe(3);
+        page2.GetProperty("hasNextPage").GetBoolean().ShouldBeFalse();
+        page2.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("subject").GetString())
+            .ShouldBe(["第1場"]);
+    }
+
+    [Theory]
+    [InlineData("from=2026-11-03&to=2026-11-03")]
+    [InlineData("from=2026-11-04&to=2026-11-03")]
+    public async Task from不早於to回400(string queryString)
+    {
+        (_, string token) = await _factory.CreateEmployeeAndTokenAsync("Alice");
+        Authenticate(token);
+
+        HttpResponseMessage response = await HttpClient.GetAsync($"/bookings/mine?{queryString}");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString()
+            .ShouldBe("from 必須早於 to");
+    }
+
+    [Fact]
+    public async Task 我的預約的日期範圍不限天數()
+    {
+        (_, string token) = await _factory.CreateEmployeeAndTokenAsync("Alice");
+        Authenticate(token);
+
+        HttpResponseMessage response = await HttpClient.GetAsync("/bookings/mine?from=2020-01-01&to=2030-01-01");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
     [Fact]
     public async Task 沒有登入回401()
     {

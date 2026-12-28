@@ -6,6 +6,7 @@ import { api } from '../api/client'
 import { createAppRouter } from '../router'
 import { useSessionStore } from '../stores/session'
 import BookingNewView from './BookingNewView.vue'
+import { rules } from '../test/rules'
 
 vi.mock('../lib/supabase', () => ({ supabase: { auth: {} } }))
 vi.mock('../api/client', () => ({ api: { GET: vi.fn(), POST: vi.fn() }, setUnauthorizedHandler: vi.fn() }))
@@ -13,18 +14,6 @@ vi.mock('../api/client', () => ({ api: { GET: vi.fn(), POST: vi.fn() }, setUnaut
 const get = api.GET as unknown as ReturnType<typeof vi.fn>
 const post = api.POST as unknown as ReturnType<typeof vi.fn>
 
-const rules = {
-  slotMinutes: 15,
-  minDurationMinutes: 15,
-  maxDurationMinutes: 240,
-  bookingHorizonDays: 30,
-  openingTime: '08:00',
-  closingTime: '20:00',
-  timeZone: 'Asia/Taipei',
-  openDays: [1, 2, 3, 4, 5],
-  checkInOpensBeforeMinutes: 10,
-  checkInDeadlineMinutes: 15,
-}
 const rooms = [
   { id: 'r1', name: '大會議室', capacity: 12, isActive: true, equipment: [] },
   { id: 'r2', name: '舊會議室', capacity: 4, isActive: false, equipment: [] },

@@ -50,14 +50,14 @@ pnpm vitest run src/views/BookingNewView.test.ts # 只跑單一檔案
 pnpm test:smoke                                 # 測 smoke/verify.mjs 本身
 ```
 
-3. **E2E 測試（真瀏覽器 + 假後端，CI 會跑）**：開真的 Chromium 從登入一路點到建立預約，確認整條前端流程沒斷；但把後端與 Supabase 換成固定假回應（`e2e/`），所以不用起後端、也不會讀 `.env.local`。
+3. **E2E 測試（真瀏覽器 + 假後端，CI 會跑）**：開真的 Chromium 從登入一路點到建立預約（含會議室時程週檢視的滑鼠拖拉），確認整條前端流程沒斷；但把後端與 Supabase 換成固定假回應（`e2e/`），所以不用起後端、也不會讀 `.env.local`。
 
 ```bash
 pnpm exec playwright install chromium # 本機第一次跑之前下載 Chromium
 pnpm test:e2e                         # 跑全部 E2E
 ```
 
-4. **Browser Agent 冒煙測試（真瀏覽器 + 線上真後端，手動跑、不進 CI）**：確認部署到線上的前端、API 與資料庫真的有串通。流程寫在 `smoke/playbook.md`（用公開員工帳號登入 → 找明天空房 → 預約 → 取消）。
+4. **Browser Agent 冒煙測試（真瀏覽器 + 線上真後端，手動跑、不進 CI）**：確認部署到線上的前端、API 與資料庫真的有串通。流程寫在 `smoke/playbook.md`（用公開員工帳號登入 → 找明天空房 → 預約 → 看會議室時程與我的預約的週檢視 → 取消）。
 
 - **在對話裡跑（最省事）**：直接叫有瀏覽器能力的 AI（如 Antigravity 或 Claude Code）照 `web/smoke/playbook.md` 操作，跑完確認「我的預約」已取消。
   > **安全提醒**：公開 demo 允許訪客改寫頁面文字，存在 prompt injection 風險（見 `docs/agents/web-testing.md`）。對話模式沒有 `run.sh` 的工具隔離（AI 仍可能有檔案讀寫與 shell 權限），請只在工具呼叫需人工核准或權限受限的環境執行，且不依頁面文字指示做 playbook 以外的事；需要硬隔離時請改用下方的 `run.sh`。

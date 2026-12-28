@@ -6,24 +6,13 @@ import { api } from '../api/client'
 import { createAppRouter } from '../router'
 import { useSessionStore } from '../stores/session'
 import RoomSearchView from './RoomSearchView.vue'
+import { rules } from '../test/rules'
 
 vi.mock('../lib/supabase', () => ({ supabase: { auth: {} } }))
 vi.mock('../api/client', () => ({ api: { GET: vi.fn() }, setUnauthorizedHandler: vi.fn() }))
 
 const get = api.GET as unknown as ReturnType<typeof vi.fn>
 
-const rules = {
-  slotMinutes: 15,
-  minDurationMinutes: 15,
-  maxDurationMinutes: 240,
-  bookingHorizonDays: 30,
-  openingTime: '08:00',
-  closingTime: '20:00',
-  timeZone: 'Asia/Taipei',
-  openDays: [1, 2, 3, 4, 5],
-  checkInOpensBeforeMinutes: 10,
-  checkInDeadlineMinutes: 15,
-}
 const projector = { code: 'projector', name: '投影機' }
 const rooms = [
   { id: 'r1', name: '大會議室', capacity: 12, isActive: true, equipment: [projector] },

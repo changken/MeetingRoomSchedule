@@ -1,20 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import PeriodPicker from './PeriodPicker.vue'
-import type { BookingRules } from '../lib/slots'
-
-const rules: BookingRules = {
-  slotMinutes: 15,
-  minDurationMinutes: 15,
-  maxDurationMinutes: 240,
-  bookingHorizonDays: 30,
-  openingTime: '08:00',
-  closingTime: '20:00',
-  timeZone: 'Asia/Taipei',
-  openDays: [1, 2, 3, 4, 5],
-  checkInOpensBeforeMinutes: 10,
-  checkInDeadlineMinutes: 15,
-}
+import { rules } from '../test/rules'
 
 // 台北 2026-11-20 10:00（星期五）
 const now = new Date('2026-11-20T02:00:00Z')

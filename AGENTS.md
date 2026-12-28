@@ -57,6 +57,8 @@
 
 ### Issue tracker
 
+送審前的雙軸自我審查與修正紀錄只留在當次 session。執行 `/implement-spec` 時，略過第 8 步發布審查留言的指示。依 `/pr` 更新描述，保留關閉 Issue 的引用、人工補充、客觀驗證結果與尚未解決的風險，確認更新成功後才轉正式。不要把自審報告放進 PR 描述、留言或提交檔案。Junie 會獨立審查。
+
 Issue 和 spec 放在 GitHub（changken/MeetingRoomSchedule）的 Issues，用 `gh` CLI 操作。見 `docs/agents/issue-tracker.md`。PR 的 base 一律是 `main`，CI 的 `pr-base` 會擋其他 base。
 
 ### Triage labels

@@ -208,6 +208,8 @@ export interface SetupMocksOptions {
     request: Request,
     body: components['schemas']['CreateBookingRequest'],
   ) => Promise<boolean | void>
+  /** 給了就讓改期一律回這個 409，Booking 不變。 */
+  rescheduleConflict?: unknown
 }
 
 export interface MockContext {
@@ -216,6 +218,7 @@ export interface MockContext {
   scheduleQueries: { roomId: string; params: URLSearchParams }[]
   myBookingQueries: URLSearchParams[]
   cancelledBookingIds: string[]
+  rescheduleRequests: { id: string; body: unknown }[]
   createBookingRequests: {
     headers: Record<string, string>
     body: components['schemas']['CreateBookingRequest']
@@ -229,10 +232,12 @@ export async function setupMocks(page: Page, options: SetupMocksOptions = {}): P
     scheduleQueries: [],
     myBookingQueries: [],
     cancelledBookingIds: [],
+    rescheduleRequests: [],
     createBookingRequests: [],
   }
-  // 取消會改狀態，每個測試用自己的一份
+  // 取消和改期會改內容，每個測試用自己的一份
   const myBookings = structuredClone(mockMyBookings)
+  const scheduleItems = structuredClone(mockScheduleItems)
 
   async function failUnexpected(route: Route, request: Request) {
     const entry = `${request.method()} ${request.url()}`
@@ -304,7 +309,7 @@ export async function setupMocks(page: Page, options: SetupMocksOptions = {}): P
       ctx.scheduleQueries.push({ roomId: scheduleRoomId, params: new URLSearchParams(url.searchParams) })
       const from = url.searchParams.get('from')
       const to = url.searchParams.get('to')
-      const items = mockScheduleItems
+      const items = scheduleItems
         .filter((i) => i.roomId === scheduleRoomId && overlaps(i.period.start, i.period.end, from, to))
         .map(({ id, period, subject, organizer, status }) => ({ id, period, subject, organizer, status }))
       await fulfillJson(route, items)
@@ -338,6 +343,20 @@ export async function setupMocks(page: Page, options: SetupMocksOptions = {}): P
         cancelledAt: '2026-11-19T00:00:00Z',
         reason: null,
       }
+      await route.fulfill({ status: 200, headers: CORS_HEADERS })
+      return
+    }
+
+    const rescheduleId = /^\/bookings\/([^/]+)\/reschedule$/.exec(url.pathname)?.[1]
+    const rescheduling = scheduleItems.find((i) => i.id === rescheduleId)
+    if (method === 'POST' && rescheduling) {
+      const body: components['schemas']['RescheduleBookingRequest'] = request.postDataJSON()
+      ctx.rescheduleRequests.push({ id: rescheduling.id, body })
+      if (options.rescheduleConflict) {
+        await fulfillProblem(route, options.rescheduleConflict, 409)
+        return
+      }
+      rescheduling.period = { start: body.start, end: body.end }
       await route.fulfill({ status: 200, headers: CORS_HEADERS })
       return
     }

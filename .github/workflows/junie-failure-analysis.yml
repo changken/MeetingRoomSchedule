@@ -82,7 +82,11 @@ jobs:
     steps:
       # 使用空白 runner 上的 CLI。GitHub Action 的 silent_mode 仍可能自動 checkout PR。
       - name: 安裝 Junie CLI
-        run: curl -fsSL --retry 3 https://junie.jetbrains.com/install.sh -o "$RUNNER_TEMP/install.sh" && bash "$RUNNER_TEMP/install.sh"
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o junie.zip https://github.com/JetBrains/junie/releases/download/4289.3/junie-release-4289.3-linux-amd64.zip
+          echo '018b8d402d7fd63852ca4228133c4929c175f4e577ce9f5c4d52399acc9c9a6b  junie.zip' | sha256sum -c -
+          unzip -q junie.zip -d junie-cli
       - id: junie
         env:
           JUNIE_API_KEY: ${{ secrets.JUNIE_API_KEY }}
@@ -97,9 +101,14 @@ jobs:
         shell: bash
         run: |
           cd "$(mktemp -d)"
-          env -i HOME="$HOME" PATH="$PATH" LANG=C.UTF-8 \
-            "$HOME"/.local/bin/junie --auth="$JUNIE_API_KEY" --model claude-haiku-5-5 \
-            --output-format text "$TASK$EVIDENCE" > report.txt
+          # 只匯出 CLI 需要的變數，避免金鑰出現在 env 或 junie 的命令列。
+          (
+            mapfile -t inherited < <(compgen -e)
+            export -n "${inherited[@]}"
+            export HOME PATH LANG=C.UTF-8 JUNIE_API_KEY
+            "$RUNNER_TEMP/junie-cli/junie" --model claude-haiku-5-5 \
+              --output-format text "$TASK$EVIDENCE" > report.txt
+          )
           grep -q '[^[:space:]]' report.txt || { echo "::error::Junie 未回傳診斷"; exit 1; }
           jq -Rs '"report=" + (.[0:10000] | tojson)' -r report.txt >> "$GITHUB_OUTPUT"
           printf '## Junie 診斷\n\n[來源 CI](%s)\n\n' "$RUN_URL" >> "$GITHUB_STEP_SUMMARY"

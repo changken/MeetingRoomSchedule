@@ -3,14 +3,72 @@ const assert = require('node:assert/strict')
 const { evidence, currentPR, selectRun, reported } = require('./failure.cjs')
 const fs = require('node:fs')
 const path = require('node:path')
+const { spawnSync } = require('node:child_process')
 const workflow = fs.readFileSync(path.join(__dirname, '../workflows/junie-failure-analysis.yml'), 'utf8').replaceAll('\r', '')
 
 test('診斷 job 不簽出原始碼、不執行會切換分支的 Action，也不授權 GitHub API', () => {
   const job = workflow.split('  diagnose:')[1].split('  comment:')[0]
   assert.match(job, /permissions: \{\}/)
   assert.doesNotMatch(job, /uses:|github\.token|GITHUB_TOKEN|git checkout/)
-  assert.match(job, /junie --auth/)
+  assert.doesNotMatch(job, /--auth|install\.sh/)
+  assert.match(job, /sha256sum -c -/)
   assert.match(workflow, /pull_request_target:\s+types: \[ready_for_review\]/)
+})
+
+// 執行 workflow 原本的 run 區塊，只替換會連外的程式。
+function runStep(yaml, marker, setup) {
+  const script = yaml.split(marker)[1].split('run: |\n')[1].match(/^(?: {10}.*\n?)+/)[0]
+    .replaceAll(/\${{ [^}]+ }}/g, 'test')
+  const result = spawnSync('bash', ['-e', '-o', 'pipefail'], { encoding: 'utf8', input: `
+    dir=$(mktemp -d)
+    trap 'rm -rf "$dir"' EXIT
+    cd "$dir"
+    export RUNNER_TEMP="$dir" TMPDIR="$dir" GITHUB_OUTPUT="$dir/output" GITHUB_STEP_SUMMARY="$dir/summary"
+    touch output
+    ${setup}
+    bash -e -o pipefail <<'STEP'
+${script}
+STEP
+    cat output
+  ` })
+  if (result.error) throw result.error
+  return result
+}
+
+function diagnose(output) {
+  return runStep(workflow, '- id: junie', `
+    export JUNIE_API_KEY=test-key
+    mkdir junie-cli
+    cat > junie-cli/junie <<'CLI'
+#!/bin/bash
+[[ "$JUNIE_API_KEY" == test-key && "$*" != *test-key* && -z "$GITHUB_OUTPUT" ]] || exit 42
+${output}
+CLI
+    chmod +x junie-cli/junie
+  `)
+}
+
+test('空白診斷使步驟失敗，不產生留言輸出', () => {
+  const result = diagnose("echo '   '")
+  assert.equal(result.status, 1, result.stderr)
+  assert.match(result.stdout, /Junie 未回傳診斷/)
+  assert.doesNotMatch(result.stdout, /report=/)
+})
+
+test('長診斷截至一萬字，保留引號與換行且可解析', () => {
+  const result = diagnose(`printf '中文"\\n'; printf '字%.0s' {1..10001}`)
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(JSON.parse(result.stdout.trim().slice('report='.length)), '中文"\n' + '字'.repeat(9996))
+})
+
+test('Trivy 執行錯誤時，即使有報告也讓掃描步驟失敗', () => {
+  const ci = fs.readFileSync(path.join(__dirname, '../workflows/ci.yml'), 'utf8').replaceAll('\r', '')
+  const result = runStep(ci, '- name: 掃描容器映像', `
+    echo '{}' > report.json
+    printf '#!/bin/bash\\nexit 17\\n' > trivy
+    chmod +x trivy
+  `)
+  assert.equal(result.status, 17, result.stderr)
 })
 
 test('草稿轉正式補診斷，完成事件不重貼，分析期間更新的版本不留言', async () => {
@@ -57,6 +115,10 @@ test('草稿轉正式補診斷，完成事件不重貼，分析期間更新的�
   run.run_attempt++
   const retry = await execute(collect, completed)
   assert.ok(retry.evidence)
+  github.rest.actions.listWorkflowRuns = () => [run, { ...run, id: 10, run_attempt: 1 }]
+  await execute(comment, completed, { SOURCE: retry.source, REPORT: '"舊 run"' })
+  assert.equal(comments.length, 1)
+  github.rest.actions.listWorkflowRuns = () => [run]
   pr.head.sha = 'def'
   await execute(comment, completed, { SOURCE: retry.source, REPORT: JSON.stringify('過期') })
   assert.equal(comments.length, 1)

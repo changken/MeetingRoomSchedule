@@ -6,7 +6,7 @@ import { api } from '../api/client'
 import { createAppRouter } from '../router'
 import { useSessionStore } from '../stores/session'
 import MyBookingsView from './MyBookingsView.vue'
-import { blockOf, dragBooking } from '../test/dragBooking'
+import { eventOf, dragBooking } from '../test/dragBooking'
 import { rules } from '../test/rules'
 
 vi.mock('../lib/supabase', () => ({ supabase: { auth: {} } }))
@@ -658,7 +658,7 @@ describe('我的預約：拖拉既有 Booking 改期', () => {
       booking({ id: 'b5', start: '2026-11-20T00:55:00Z', end: '2026-11-20T02:00:00Z' }),
     ])
     const wrapper = await mountPage(WEEK_URL)
-    expect(['b1', 'b2', 'b3', 'b4', 'b5'].map((id) => blockOf(wrapper, id)?.editable)).toEqual([true, false, false, false, false])
+    expect(['b1', 'b2', 'b3', 'b4', 'b5'].map((id) => eventOf(wrapper, id)?.editable)).toEqual([true, false, false, false, false])
   })
 
   it('確認後用這筆 Booking 自己的會議室送出，並重新載入', async () => {

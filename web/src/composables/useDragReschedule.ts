@@ -58,7 +58,8 @@ export function useDragReschedule<T extends DraggableBooking>(options: {
   /** 給行事曆畫的樣子：能不能拖，以及等待確認或送出中的新時段。 */
   function place(b: T): T & { draggable: boolean } {
     const moved = move.value?.id === b.id && move.value.phase !== 'failed' ? move.value.to : null
-    return { ...b, ...moved, draggable: draggable.value.has(b.id) }
+    // 成功後、重新載入回來前手上還是舊時段，先不給拖
+    return { ...b, ...moved, draggable: move.value?.phase !== 'done' && draggable.value.has(b.id) }
   }
 
   function start(id: string, newStart: Date, newEnd: Date) {
@@ -149,5 +150,8 @@ export function useDragReschedule<T extends DraggableBooking>(options: {
     () => (move.value = null),
   )
 
-  return { move, place, start, close, confirm, canOpenForm, openingForm, openForm }
+  // 對話框要顯示的；成功後就關閉
+  const dialog = computed(() => (move.value?.phase === 'done' ? null : move.value))
+
+  return { dialog, place, start, close, confirm, canOpenForm, openingForm, openForm }
 }

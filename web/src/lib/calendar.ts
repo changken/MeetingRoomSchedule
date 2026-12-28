@@ -23,7 +23,7 @@ export function calendarSettings(rules: BookingRules): CalendarOptions {
 }
 
 /**
- * 拖拉選到的範圍能不能帶到建立預約：同一天、開放時間內、對齊時間格、起點不早於現在、不超過預約期限、長度在規則內。
+ * 拖拉選到的範圍能不能帶到建立預約，也決定既有 Booking 能拖到哪裡：同一天、開放時間內、對齊時間格、起點不早於現在、不超過預約期限、長度在規則內。
  * 直接用建立預約表單的選項判斷，帶過去的值才不會被表單丟掉。這只是帶值輔助，最後由後端判斷。
  */
 export function canSelect(start: Date, end: Date, now: Date, rules: BookingRules): boolean {

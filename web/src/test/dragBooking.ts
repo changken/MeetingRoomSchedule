@@ -7,7 +7,7 @@ function calendarOf(wrapper: VueWrapper) {
 }
 
 /** 畫面上這筆 Booking 的方塊目前的時段（UTC ISO）和能不能拖。 */
-export function blockOf(wrapper: VueWrapper, id: string) {
+export function eventOf(wrapper: VueWrapper, id: string) {
   const event = calendarOf(wrapper).vm.getApi().getEventById(id)
   if (!event) return null
   return { start: event.start!.toISOString(), end: event.end!.toISOString(), editable: event.startEditable }

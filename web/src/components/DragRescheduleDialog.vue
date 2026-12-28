@@ -11,10 +11,10 @@ const emit = defineEmits<{ close: []; confirm: []; 'open-form': [] }>()
 const period = ({ start, end }: { start: string; end: string }) =>
   `${utcToTaipeiDate(start)} ${utcToTaipeiTime(start)}–${utcToTaipeiTime(end)}`
 
-// 按過的確認鈕會停用、消失，焦點跟著不見；移回對話框，Esc 才關得掉
+// 按過的按鈕會停用、消失，焦點跟著不見；移回對話框，Esc 才關得掉
 const modal = useTemplateRef('modal')
 watch(
-  () => props.move.phase,
+  () => [props.move.phase, props.openingForm],
   () => modal.value?.focus(),
   { flush: 'post' },
 )

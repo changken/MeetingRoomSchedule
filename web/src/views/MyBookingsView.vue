@@ -104,7 +104,7 @@ watch(
 const items = computed(() => list.data.value?.items ?? [])
 
 const {
-  move: dragMove,
+  dialog: dragMove,
   place,
   start: startDragMove,
   close: closeDragMove,
@@ -263,7 +263,7 @@ function go(delta: number) {
     </BookingDetailModal>
 
     <DragRescheduleDialog
-      v-if="dragMove && dragMove.phase !== 'done'"
+      v-if="dragMove"
       :move="dragMove"
       :can-open-form="canOpenForm"
       :opening-form="openingForm"

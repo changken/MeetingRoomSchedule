@@ -64,18 +64,19 @@ const {
 )
 
 const schedule = useAsync(async () => {
+  const id = roomId.value
   const [rooms, items] = await Promise.all([
     unwrap(api.GET('/rooms')),
     unwrap(
       api.GET('/rooms/{id}/schedule', {
-        params: { path: { id: roomId.value }, query: week.value },
+        params: { path: { id }, query: week.value },
       }),
     ),
     // 週格線的時間軸、開放星期和時區都來自規則
     rulesStore.load(),
   ])
   touch()
-  return { room: rooms.find((r) => r.id === roomId.value) ?? null, items }
+  return { roomId: id, room: rooms.find((r) => r.id === id) ?? null, items }
 })
 
 // 換週或換會議室才重新載入；切換檢視模式、同一週內換日期不用
@@ -104,7 +105,7 @@ const items = computed<ScheduleBooking[]>(() =>
 )
 
 const {
-  move: dragMove,
+  dialog: dragMove,
   place,
   start: startDragMove,
   close: closeDragMove,
@@ -115,7 +116,8 @@ const {
 } = useDragReschedule<ScheduleBooking>({
   items: () => items.value,
   canDrag: (b) => mode.value === 'week' && actionsFor(b).reschedule,
-  roomOf: () => ({ id: roomId.value, name: schedule.data.value?.room?.name ?? '' }),
+  // 換會議室載入中，畫面上還是上一間的 Booking，所以不能用網址的 id
+  roomOf: () => ({ id: schedule.data.value?.roomId ?? roomId.value, name: schedule.data.value?.room?.name ?? '' }),
   reload: () => schedule.run(),
   findMine,
   openForm: startReschedule,
@@ -219,7 +221,7 @@ function cancelDisabled(b: ScheduleBooking): boolean {
       />
 
       <DragRescheduleDialog
-        v-if="dragMove && dragMove.phase !== 'done'"
+        v-if="dragMove"
         :move="dragMove"
         :can-open-form="canOpenForm"
         :opening-form="openingForm"

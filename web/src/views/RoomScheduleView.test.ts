@@ -7,7 +7,7 @@ import { api } from '../api/client'
 import { createAppRouter } from '../router'
 import { useSessionStore } from '../stores/session'
 import RoomScheduleView from './RoomScheduleView.vue'
-import { blockOf, dragBooking } from '../test/dragBooking'
+import { eventOf, dragBooking } from '../test/dragBooking'
 import { rules } from '../test/rules'
 
 vi.mock('../lib/supabase', () => ({ supabase: { auth: {} } }))
@@ -494,13 +494,13 @@ describe('會議室時程：拖拉既有 Booking 改期', () => {
   ])('能不能拖：%s', async (_name, role, organizerId, status, at, editable) => {
     vi.setSystemTime(new Date(at))
     serve([item('b1', organizerId, status)])
-    expect(blockOf(await mountPage({ role }), 'b1')?.editable).toBe(editable)
+    expect(eventOf(await mountPage({ role }), 'b1')?.editable).toBe(editable)
   })
 
   it('清單模式不能拖', async () => {
     serve([item('b1', 'me')])
     const wrapper = await mountPage({ url: '/rooms/r1/schedule?date=2026-11-20&view=list' })
-    expect(blockOf(wrapper, 'b1')?.editable).toBe(false)
+    expect(eventOf(wrapper, 'b1')?.editable).toBe(false)
   })
 
   it('上緣和下緣都能拉，不合法的位置放不下去，但重疊不擋', async () => {
@@ -525,7 +525,7 @@ describe('會議室時程：拖拉既有 Booking 改期', () => {
     expect(text).toContain('大會議室')
     expect(wrapper.find('[data-testid="move-from"]').text()).toBe('2026-11-20 09:00–10:30')
     expect(wrapper.find('[data-testid="move-to"]').text()).toBe('2026-11-19 13:00–14:30')
-    expect(blockOf(wrapper, 'b1')).toMatchObject(MOVED)
+    expect(eventOf(wrapper, 'b1')).toMatchObject(MOVED)
     expect(post).not.toHaveBeenCalled()
   })
 
@@ -536,7 +536,7 @@ describe('會議室時程：拖拉既有 Booking 改期', () => {
     else await wrapper.find(`[data-testid="${how}"]`).trigger('click')
     await flushPromises()
     expect(dialog(wrapper).exists()).toBe(false)
-    expect(blockOf(wrapper, 'b1')).toMatchObject(ORIGINAL)
+    expect(eventOf(wrapper, 'b1')).toMatchObject(ORIGINAL)
     expect(post).not.toHaveBeenCalled()
     expect(scheduleQueries()).toHaveLength(1)
   })
@@ -555,10 +555,10 @@ describe('會議室時程：拖拉既有 Booking 改期', () => {
     })
     expect(dialog(wrapper).exists()).toBe(false)
     // 重新載入回來之前，方塊留在新位置，不閃回原位
-    expect(blockOf(wrapper, 'b1')).toMatchObject(MOVED)
+    expect(eventOf(wrapper, 'b1')).toMatchObject(MOVED)
     respond({ data: [item('b1', 'me', 'confirmed', MOVED.start)] })
     await flushPromises()
-    expect(blockOf(wrapper, 'b1')).toMatchObject(MOVED)
+    expect(eventOf(wrapper, 'b1')).toMatchObject(MOVED)
     expect(scheduleQueries()).toHaveLength(2)
     expect(get.mock.calls.some(([path]) => path === '/bookings/mine')).toBe(false)
   })
@@ -571,7 +571,7 @@ describe('會議室時程：拖拉既有 Booking 改期', () => {
       expect(wrapper.find(`[data-testid="${id}"]`).attributes('disabled')).toBeDefined()
     await wrapper.find('[data-testid="modal-close"]').trigger('click')
     expect(dialog(wrapper).exists()).toBe(true)
-    expect(blockOf(wrapper, 'b1')).toMatchObject(MOVED)
+    expect(eventOf(wrapper, 'b1')).toMatchObject(MOVED)
   })
 
   it('「現在」更新、別筆變成不能拖時，等待確認的方塊留在新位置', async () => {
@@ -580,11 +580,11 @@ describe('會議室時程：拖拉既有 Booking 改期', () => {
     serve([item('b1', 'me'), item('b2', 'me', 'confirmed', '2026-11-18T01:00:00Z')])
     const wrapper = await mountPage()
     await dragBooking(wrapper, 'b1', MOVED.start, MOVED.end)
-    expect(blockOf(wrapper, 'b2')?.editable).toBe(true)
+    expect(eventOf(wrapper, 'b2')?.editable).toBe(true)
     vi.advanceTimersByTime(30_000)
     await flushPromises()
-    expect(blockOf(wrapper, 'b2')?.editable).toBe(false)
-    expect(blockOf(wrapper, 'b1')).toMatchObject(MOVED)
+    expect(eventOf(wrapper, 'b2')?.editable).toBe(false)
+    expect(eventOf(wrapper, 'b1')).toMatchObject(MOVED)
     expect(dialog(wrapper).exists()).toBe(true)
   })
 
@@ -596,10 +596,10 @@ describe('會議室時程：拖拉既有 Booking 改期', () => {
     options().eventDragStart!({} as never)
     vi.advanceTimersByTime(30_000)
     await flushPromises()
-    expect(blockOf(wrapper, 'b2')?.editable).toBe(true)
+    expect(eventOf(wrapper, 'b2')?.editable).toBe(true)
     options().eventDragStop!({} as never)
     await flushPromises()
-    expect(blockOf(wrapper, 'b2')?.editable).toBe(false)
+    expect(eventOf(wrapper, 'b2')?.editable).toBe(false)
   })
 
   it('等待確認時換週，對話框收掉、不送請求', async () => {
@@ -615,7 +615,7 @@ describe('會議室時程：拖拉既有 Booking 改期', () => {
     await wrapper.router.push('/rooms/r1/schedule?date=2026-11-19&view=week')
     await flushPromises()
     expect(dialog(wrapper).exists()).toBe(false)
-    expect(blockOf(wrapper, 'b1')).toMatchObject(ORIGINAL)
+    expect(eventOf(wrapper, 'b1')).toMatchObject(ORIGINAL)
   })
 
   it.each([
@@ -635,6 +635,32 @@ describe('會議室時程：拖拉既有 Booking 改期', () => {
     expect(dialog(wrapper).exists()).toBe(false)
     expect(scheduleQueries()).toHaveLength(3)
     expect(scheduleQueries().at(-1)).toEqual({ from: '2026-11-23', to: '2026-11-30' })
+  })
+
+  it('換會議室載入中拖到的是原本那間的 Booking，送出的也是原本那間', async () => {
+    serve([item('b1', 'me')])
+    const wrapper = await mountPage({ url: '/rooms/r1/schedule?date=2026-11-20&view=week' })
+    get.mockReturnValue(new Promise(() => {}))
+    await wrapper.router.push('/rooms/r2/schedule?date=2026-11-20&view=week')
+    await flushPromises()
+    await dragBooking(wrapper, 'b1', MOVED.start, MOVED.end)
+    expect(dialog(wrapper).text()).toContain('大會議室')
+    await wrapper.find('[data-testid="move-confirm"]').trigger('click')
+    expect(post.mock.calls[0][1].body.roomId).toBe('r1')
+  })
+
+  it('改期成功後，重新載入回來之前不能再拖', async () => {
+    const wrapper = await drag()
+    let respond: (value: unknown) => void = () => {}
+    get.mockImplementation((path: string) =>
+      path === '/rooms' ? Promise.resolve({ data: [room] }) : new Promise((resolve) => (respond = resolve)),
+    )
+    await wrapper.find('[data-testid="move-confirm"]').trigger('click')
+    await flushPromises()
+    expect(eventOf(wrapper, 'b1')).toEqual({ ...MOVED, editable: false })
+    respond({ data: [item('b1', 'me', 'confirmed', MOVED.start)] })
+    await flushPromises()
+    expect(eventOf(wrapper, 'b1')).toEqual({ ...MOVED, editable: true })
   })
 
   it('送出中離開行事曆，回應回來不再查時程', async () => {
@@ -684,7 +710,7 @@ describe('會議室時程：拖拉改期失敗', () => {
 
   it('撞到別人：重新載入回來之前方塊就回原位，對話框顯示 detail 和擋住的 Booking', async () => {
     const wrapper = await dropAndConfirm(overlap, () => get.mockReturnValue(new Promise(() => {})))
-    expect(blockOf(wrapper, 'b1')).toMatchObject(ORIGINAL)
+    expect(eventOf(wrapper, 'b1')).toMatchObject(ORIGINAL)
     expect(scheduleQueries()).toHaveLength(2)
     const text = find(wrapper, 'move-error').text()
     expect(text).toContain('該時段已被預約')
@@ -703,8 +729,8 @@ describe('會議室時程：拖拉改期失敗', () => {
     const wrapper = await dropAndConfirm(response, () => serve([item('b1', 'me'), item('b9', 'other', 'confirmed', '2026-11-18T01:00:00Z')]))
     expect(find(wrapper, 'move-error').text()).toContain(message)
     expect(find(wrapper, 'move-error').text()).not.toBe('')
-    expect(blockOf(wrapper, 'b1')).toMatchObject(ORIGINAL)
-    expect(blockOf(wrapper, 'b9')).not.toBeNull()
+    expect(eventOf(wrapper, 'b1')).toMatchObject(ORIGINAL)
+    expect(eventOf(wrapper, 'b9')).not.toBeNull()
     await find(wrapper, 'move-cancel').trigger('click')
     expect(find(wrapper, 'modal').exists()).toBe(false)
   })

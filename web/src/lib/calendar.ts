@@ -23,7 +23,7 @@ export function calendarSettings(rules: BookingRules): CalendarOptions {
 }
 
 /**
- * 拖拉選到的範圍能不能帶到建立預約：同一天、開放時間內、對齊時間格、起點不早於現在、不超過預約期限、長度在規則內。
+ * 拖拉選到的範圍能不能帶到建立預約，也決定既有 Booking 能拖到哪裡：同一天、開放時間內、對齊時間格、起點不早於現在、不超過預約期限、長度在規則內。
  * 直接用建立預約表單的選項判斷，帶過去的值才不會被表單丟掉。這只是帶值輔助，最後由後端判斷。
  */
 export function canSelect(start: Date, end: Date, now: Date, rules: BookingRules): boolean {
@@ -49,9 +49,11 @@ export interface CalendarBooking {
   start: string
   end: string
   mine?: boolean
+  // 能不能在週檢視拖移、拉上下緣改期
+  draggable?: boolean
 }
 
-export function bookingEvent({ id, subject, roomName, status, start, end, mine }: CalendarBooking): EventInput {
+export function bookingEvent({ id, subject, roomName, status, start, end, mine, draggable }: CalendarBooking): EventInput {
   const { colors, active } = statusInfo(status)
   const title = roomName ? `${roomName}・${subject}` : subject
   return {
@@ -60,6 +62,7 @@ export function bookingEvent({ id, subject, roomName, status, start, end, mine }
     title: mine ? `我的・${title}` : title,
     start,
     end,
+    editable: !!draggable,
     ...colors,
     classNames: [
       ...(active ? [] : ['text-decoration-line-through']),

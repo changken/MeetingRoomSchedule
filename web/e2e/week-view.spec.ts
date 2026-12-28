@@ -122,6 +122,93 @@ test.describe('會議室時程週檢視（mock）', () => {
   })
 })
 
+test.describe('拖拉既有預約改期（mock）', () => {
+  const WEEKLY = '66666666-6666-6666-6666-666666666601'
+  // 週會原本是週五 15:00–16:00；抓著 15:30 那一格拖到週四 10:30，變成週四 10:00–11:00
+  async function moveWeekly(page: Page) {
+    const from = await cellCenter(page, '2026-11-20', '15:30')
+    const to = await cellCenter(page, '2026-11-19', '10:30')
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(to.x, to.y, { steps: 8 })
+    await page.mouse.up()
+  }
+  const inColumn = (page: Page, date: string) =>
+    page.locator(`td.fc-timegrid-col[data-date="${date}"] .fc-event`).filter({ hasText: '週會' })
+
+  test('拖到新時段，確認後送出並顯示在新位置', async ({ page }) => {
+    await openSchedule(page)
+
+    await moveWeekly(page)
+
+    // 只有確認對話框，放開那一下不會另外點開預約詳細內容
+    const modal = page.getByTestId('modal')
+    await expect(modal).toHaveCount(1)
+    await expect(page.getByTestId('move-from')).toHaveText('2026-11-20 15:00–16:00')
+    await expect(page.getByTestId('move-to')).toHaveText('2026-11-19 10:00–11:00')
+    await expect(inColumn(page, '2026-11-19')).toBeVisible()
+    expect(mocks.rescheduleRequests).toEqual([])
+
+    await page.getByTestId('move-confirm').click()
+
+    await expect(modal).toHaveCount(0)
+    await expect.poll(() => mocks.scheduleQueries.length).toBe(2)
+    await expect(inColumn(page, '2026-11-19')).toContainText('10:00')
+    await expect(inColumn(page, '2026-11-20')).toHaveCount(0)
+    expect(mocks.rescheduleRequests).toEqual([
+      {
+        id: WEEKLY,
+        body: { roomId: ROOM.id, start: '2026-11-19T02:00:00.000Z', end: '2026-11-19T03:00:00.000Z', expectedAttendees: null },
+      },
+    ])
+  })
+
+  test('放開後按 Esc 回到原位，不送出', async ({ page }) => {
+    await openSchedule(page)
+    await moveWeekly(page)
+    await expect(page.getByTestId('move-confirm')).toBeVisible()
+
+    await page.keyboard.press('Escape')
+
+    await expect(page.getByTestId('modal')).toHaveCount(0)
+    await expect(inColumn(page, '2026-11-20')).toContainText('15:00')
+    expect(mocks.rescheduleRequests).toEqual([])
+  })
+
+  test('409 時方塊回到原位，對話框顯示擋住的預約，按 Esc 關閉', async ({ page }) => {
+    // 較晚註冊的 route 先執行，蓋過 beforeEach 的那一份
+    mocks = await setupMocks(page, {
+      rescheduleConflict: {
+        detail: '該時段已被預約',
+        conflictingBooking: {
+          id: '66666666-6666-6666-6666-666666666609',
+          subject: '客戶訪談',
+          organizer: { id: '11111111-1111-1111-1111-111111111112', displayName: 'Bob' },
+          start: '2026-11-19T02:30:00Z',
+          end: '2026-11-19T03:30:00Z',
+        },
+      },
+    })
+    await openSchedule(page)
+    await moveWeekly(page)
+
+    await page.getByTestId('move-confirm').click()
+
+    const error = page.getByTestId('move-error')
+    await expect(error).toContainText('該時段已被預約')
+    await expect(error).toContainText('2026-11-19 10:30–11:30')
+    await expect(error).toContainText('客戶訪談')
+    await expect(error).toContainText('Bob')
+    await expect(inColumn(page, '2026-11-20')).toContainText('15:00')
+    await expect(inColumn(page, '2026-11-19')).toHaveCount(0)
+    expect(mocks.rescheduleRequests).toHaveLength(1)
+    await expect(page.getByTestId('move-form')).toBeVisible()
+
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('modal')).toHaveCount(0)
+  })
+})
+
 test.describe('我的預約週檢視（mock）', () => {
   test('在週檢視點預約取消後顯示已取消，可以隱藏已取消的預約', async ({ page }) => {
     await page.getByTestId('nav-my-bookings').click()

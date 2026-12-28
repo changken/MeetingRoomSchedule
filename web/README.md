@@ -50,7 +50,7 @@ pnpm vitest run src/views/BookingNewView.test.ts # 只跑單一檔案
 pnpm test:smoke                                 # 測 smoke/verify.mjs 本身
 ```
 
-3. **E2E 測試（真瀏覽器 + 假後端，CI 會跑）**：開真的 Chromium 從登入一路點到建立預約（含會議室時程週檢視的滑鼠拖拉），確認整條前端流程沒斷；但把後端與 Supabase 換成固定假回應（`e2e/`），所以不用起後端、也不會讀 `.env.local`。
+3. **E2E 測試（真瀏覽器 + 假後端，CI 會跑）**：開真的 Chromium 從登入一路點到建立預約（含會議室時程週檢視的滑鼠拖拉與拖拉改期），確認整條前端流程沒斷；但把後端與 Supabase 換成固定假回應（`e2e/`），所以不用起後端、也不會讀 `.env.local`。
 
 ```bash
 pnpm exec playwright install chromium # 本機第一次跑之前下載 Chromium

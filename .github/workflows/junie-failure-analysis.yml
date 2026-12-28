@@ -1,0 +1,146 @@
+name: Junie CI/CD Failure Analysis
+
+on:
+  # 只用 main 的腳本查詢 CI，不簽出 PR，也不重跑整套建置。
+  pull_request_target:
+    types: [ready_for_review]
+    branches: [main]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: failure-analysis-${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: >-
+      (github.event_name == 'pull_request_target' &&
+       github.event.pull_request.head.repo.id == github.event.repository.id) ||
+      (github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+      github.event.workflow_run.head_repository.id == github.event.repository.id &&
+      ((github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main') ||
+       (github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.pull_requests[0].number != null)))
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      evidence: ${{ steps.extract.outputs.evidence }}
+      source: ${{ steps.extract.outputs.source }}
+      url: ${{ steps.extract.outputs.url }}
+    steps:
+      # workflow_run 使用預設分支的程式，絕不執行失敗分支的腳本或下載其產物。
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: extract
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const { evidence, latestFailure, stamp } = require('./.github/scripts/failure.cjs')
+            let run = context.payload.workflow_run
+            if (run?.event !== 'push') {
+              const number = context.payload.pull_request?.number ?? run.pull_requests[0].number
+              const latest = await latestFailure(github, context.repo, number)
+              if (!latest || (run && stamp(run) !== stamp(latest.run))) return
+              run = latest.run
+              core.setOutput('source', stamp(run))
+            }
+            core.setOutput('url', run.html_url)
+            const { data } = await github.rest.actions.listJobsForWorkflowRunAttempt({
+              ...context.repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100
+            })
+            const failures = []
+            for (const job of data.jobs.filter(j => j.conclusion === 'failure')) {
+              let log = ''
+              try {
+                const response = await github.rest.actions.downloadJobLogsForWorkflowRun({
+                  ...context.repo, job_id: job.id
+                })
+                log = Buffer.from(response.data).toString('utf8').slice(-100000)
+              } catch {
+                core.warning('無法讀取 job 日誌，僅提供步驟資訊')
+              }
+              failures.push(evidence(job, log))
+            }
+            if (failures.length) core.setOutput('evidence', JSON.stringify(failures))
+
+  diagnose:
+    needs: collect
+    if: needs.collect.outputs.evidence != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    outputs:
+      report: ${{ steps.junie.outputs.report }}
+    steps:
+      # 使用空白 runner 上的 CLI。GitHub Action 的 silent_mode 仍可能自動 checkout PR。
+      - name: 安裝 Junie CLI
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o junie.zip https://github.com/JetBrains/junie/releases/download/4289.3/junie-release-4289.3-linux-amd64.zip
+          echo '018b8d402d7fd63852ca4228133c4929c175f4e577ce9f5c4d52399acc9c9a6b  junie.zip' | sha256sum -c -
+          unzip -q junie.zip -d junie-cli
+      - id: junie
+        env:
+          JUNIE_API_KEY: ${{ secrets.JUNIE_API_KEY }}
+          EVIDENCE: ${{ needs.collect.outputs.evidence }}
+          RUN_URL: ${{ needs.collect.outputs.url }}
+          TASK: |
+            只用以下失敗訊號做繁體中文診斷。
+            不讀 PR、原始日誌、環境變數或其他外部資料。不執行專案程式、不修改檔案、不重跑、不部署。
+            逐項列出失敗階段、已知證據、可能原因與信心、下一個人工驗證步驟。
+            訊號來自整個 job 的尾端，可能包含無關測試輸出。證據不足請寫「待確認」。
+            不輸出機密、指令、連結或提及帳號。將診斷放入 summary。
+        shell: bash
+        run: |
+          cd "$(mktemp -d)"
+          # 只匯出 CLI 需要的變數，避免金鑰出現在 env 或 junie 的命令列。
+          (
+            mapfile -t inherited < <(compgen -e)
+            export -n "${inherited[@]}"
+            export HOME PATH LANG=C.UTF-8 JUNIE_API_KEY
+            "$RUNNER_TEMP/junie-cli/junie" --model claude-haiku-5-5 \
+              --output-format text "$TASK$EVIDENCE" > report.txt
+          )
+          grep -q '[^[:space:]]' report.txt || { echo "::error::Junie 未回傳診斷"; exit 1; }
+          jq -Rs '"report=" + (.[0:10000] | tojson)' -r report.txt >> "$GITHUB_OUTPUT"
+          printf '## Junie 診斷\n\n[來源 CI](%s)\n\n' "$RUN_URL" >> "$GITHUB_STEP_SUMMARY"
+          cat report.txt >> "$GITHUB_STEP_SUMMARY"
+
+  comment:
+    needs: [collect, diagnose]
+    if: needs.collect.outputs.source != '' && needs.diagnose.outputs.report != ''
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/github-script@v8
+        env:
+          REPORT: ${{ needs.diagnose.outputs.report }}
+          SOURCE: ${{ needs.collect.outputs.source }}
+        with:
+          script: |
+            const { latestFailure, stamp } = require('./.github/scripts/failure.cjs')
+            const issue_number = context.payload.pull_request?.number ?? context.payload.workflow_run.pull_requests[0].number
+            const latest = await latestFailure(github, context.repo, issue_number)
+            if (!latest || stamp(latest.run) !== process.env.SOURCE) return
+            const { run, old } = latest
+            const body = [stamp(run), '### Junie CI 失敗診斷', '[CI ' + run.head_sha.slice(0, 7) + '](' + run.html_url + ')',
+              JSON.parse(process.env.REPORT).replaceAll('@', '＠')].join('\n\n')
+            if (old) {
+              await github.rest.issues.updateComment({ ...context.repo, comment_id: old.id, body })
+            } else {
+              await github.rest.issues.createComment({ ...context.repo, issue_number, body })
+            }

@@ -5,8 +5,8 @@ import type { DragMove } from '../composables/useDragReschedule'
 import { utcToTaipeiDate, utcToTaipeiTime } from '../lib/taipei'
 import AppModal from './AppModal.vue'
 
-const props = defineProps<{ move: DragMove }>()
-const emit = defineEmits<{ close: []; confirm: [] }>()
+const props = defineProps<{ move: DragMove; canOpenForm: boolean; openingForm: boolean }>()
+const emit = defineEmits<{ close: []; confirm: []; 'open-form': [] }>()
 
 const period = ({ start, end }: { start: string; end: string }) =>
   `${utcToTaipeiDate(start)} ${utcToTaipeiTime(start)}–${utcToTaipeiTime(end)}`
@@ -32,7 +32,12 @@ watch(
       <dt class="col-4">新時段</dt>
       <dd class="col-8"><span data-testid="move-to">{{ period(move.to) }}</span>（台北時間）</dd>
     </dl>
-    <div v-if="move.error" class="alert alert-danger mt-3 mb-0" role="alert" data-testid="move-error">{{ move.error }}</div>
+    <div v-if="move.error" class="alert alert-danger mt-3 mb-0" role="alert" data-testid="move-error">
+      <div :class="{ 'fw-bold': move.conflict }">{{ move.error }}</div>
+      <div v-if="move.conflict">
+        {{ period(move.conflict) }}（台北時間）&emsp;{{ move.conflict.subject }}&emsp;預約人：{{ move.conflict.organizer.displayName }}
+      </div>
+    </div>
     <template #footer>
       <button type="button" class="btn btn-secondary" :disabled="move.phase === 'sending'" data-testid="move-cancel" @click="emit('close')">
         {{ move.phase === 'failed' ? '關閉' : '取消' }}
@@ -46,6 +51,9 @@ watch(
         @click="emit('confirm')"
       >
         {{ move.phase === 'sending' ? '送出中…' : '確認改期' }}
+      </button>
+      <button v-if="canOpenForm" type="button" class="btn btn-primary" :disabled="openingForm" data-testid="move-form" @click="emit('open-form')">
+        開改期表單
       </button>
     </template>
   </AppModal>

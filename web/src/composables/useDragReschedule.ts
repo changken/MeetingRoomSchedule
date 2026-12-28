@@ -1,7 +1,11 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api/client'
-import { unwrap } from '../api/unwrap'
+import type { components } from '../api/schema'
+import { ApiError, unwrap } from '../api/unwrap'
+import { conflictingBookingOf, type ConflictingBooking } from '../lib/conflict'
+
+type MyBooking = components['schemas']['GetMyBookingsResponse']
 
 interface DraggableBooking {
   id: string
@@ -19,7 +23,13 @@ export interface DragMove {
   // confirm：等待確認；sending：送出中；done：已成功，等重新載入；failed：被拒絕，對話框留著顯示原因
   phase: 'confirm' | 'sending' | 'done' | 'failed'
   error: string | null
+  // 409 重疊時擋住的 Booking
+  conflict: ConflictingBooking | null
+  // 被拒絕後重新載入完了沒；還沒有就不知道這筆現在能不能改期
+  reloaded: boolean
 }
+
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : '發生未知錯誤')
 
 // 在週檢視拖拉既有 Booking 改期（ADR 0007 補充）：我的預約和會議室時程共用。
 // 等待中的新時段記在這裡、由 place 蓋到事件上，不靠 FullCalendar 內部的狀態，事件重算或重新載入都不會讓方塊跳走。
@@ -29,6 +39,9 @@ export function useDragReschedule<T extends DraggableBooking>(options: {
   roomOf: (booking: T) => { id: string; name: string }
   // 重新載入，畫面以後端的狀態為準；會自己接住錯誤
   reload: () => Promise<void>
+  // 改期表單要的完整資料（含預計人數）；找不到回 null
+  findMine: (booking: T) => Promise<MyBooking | null>
+  openForm: (booking: MyBooking) => void
 }) {
   const move = ref<DragMove | null>(null)
 
@@ -60,6 +73,8 @@ export function useDragReschedule<T extends DraggableBooking>(options: {
       to: { start: newStart.toISOString(), end: newEnd.toISOString() },
       phase: 'confirm',
       error: null,
+      conflict: null,
+      reloaded: false,
     }
   }
 
@@ -74,7 +89,7 @@ export function useDragReschedule<T extends DraggableBooking>(options: {
     const current = move.value
     if (current?.phase !== 'confirm') return
     current.phase = 'sending'
-    let error: string | null = null
+    let failure: Pick<DragMove, 'error' | 'conflict'> | null = null
     try {
       await unwrap(
         api.POST('/bookings/{id}/reschedule', {
@@ -84,14 +99,47 @@ export function useDragReschedule<T extends DraggableBooking>(options: {
         }),
       )
     } catch (e) {
-      error = e instanceof Error ? e.message : '發生未知錯誤'
+      failure = { error: messageOf(e), conflict: e instanceof ApiError ? conflictingBookingOf(e.problem) : null }
     }
     // 送出中換頁時 move 已經收掉，不再跳出對話框；還在行事曆畫面就重新載入
     if (unmounted) return
-    current.error = error
-    current.phase = error === null ? 'done' : 'failed'
+    Object.assign(current, failure)
+    current.phase = failure ? 'failed' : 'done'
     await options.reload()
+    current.reloaded = true
     if (current.phase === 'done' && move.value === current) move.value = null
+  }
+
+  // 被拒絕、重新載入後仍符合改期條件的那一筆，才能接著開改期表單
+  const retryable = computed(() => {
+    const current = move.value
+    if (current?.phase !== 'failed' || !current.reloaded) return null
+    return options.items().find((b) => b.id === current.id && options.canDrag(b)) ?? null
+  })
+  const canOpenForm = computed(() => retryable.value !== null)
+  const openingForm = ref(false)
+
+  /** 開改期表單，帶入剛拖的時段，其餘是現值。 */
+  async function openForm() {
+    const current = move.value
+    if (!current || !retryable.value || openingForm.value) return
+    openingForm.value = true
+    try {
+      const found = await options.findMine(retryable.value)
+      // 等待期間使用者關掉了對話框就不跳表單
+      if (move.value !== current) return
+      if (found) {
+        move.value = null
+        options.openForm({ ...found, ...current.to })
+      } else {
+        Object.assign(current, { error: '找不到這筆預約，已重新載入', conflict: null })
+        await options.reload()
+      }
+    } catch (e) {
+      Object.assign(current, { error: messageOf(e), conflict: null })
+    } finally {
+      openingForm.value = false
+    }
   }
 
   // 換週、換模式、換路由都收掉，送出中也一樣（請求不取消）
@@ -101,5 +149,5 @@ export function useDragReschedule<T extends DraggableBooking>(options: {
     () => (move.value = null),
   )
 
-  return { move, place, start, close, confirm }
+  return { move, place, start, close, confirm, canOpenForm, openingForm, openForm }
 }

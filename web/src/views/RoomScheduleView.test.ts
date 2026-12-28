@@ -649,6 +649,123 @@ describe('會議室時程：拖拉既有 Booking 改期', () => {
   })
 })
 
+describe('會議室時程：拖拉改期失敗', () => {
+  type Page = Awaited<ReturnType<typeof mountPage>>
+  const ORIGINAL = { start: '2026-11-20T01:00:00.000Z', end: '2026-11-20T02:30:00.000Z' }
+  // 週四 13:00–14:30
+  const MOVED = { start: '2026-11-19T05:00:00.000Z', end: '2026-11-19T06:30:00.000Z' }
+  const overlap = {
+    error: {
+      detail: '該時段已被預約',
+      conflictingBooking: {
+        id: 'b0',
+        subject: '面試',
+        organizer: { id: 'other', displayName: 'Bob' },
+        start: '2026-11-19T05:30:00Z',
+        end: '2026-11-19T06:00:00Z',
+      },
+    },
+    response: { ok: false, status: 409 },
+  }
+  const find = (wrapper: Page, id: string) => wrapper.find(`[data-testid="${id}"]`)
+  const value = (wrapper: Page, id: string) => (find(wrapper, id).element as HTMLInputElement).value
+
+  async function dropAndConfirm(response: unknown, beforeConfirm: () => void = () => {}) {
+    serve([item('b1', 'me')])
+    if (response instanceof Error) post.mockRejectedValue(response)
+    else post.mockResolvedValue(response)
+    const wrapper = await mountPage()
+    await dragBooking(wrapper, 'b1', MOVED.start, MOVED.end)
+    beforeConfirm()
+    await find(wrapper, 'move-confirm').trigger('click')
+    await flushPromises()
+    return wrapper
+  }
+
+  it('撞到別人：重新載入回來之前方塊就回原位，對話框顯示 detail 和擋住的 Booking', async () => {
+    const wrapper = await dropAndConfirm(overlap, () => get.mockReturnValue(new Promise(() => {})))
+    expect(blockOf(wrapper, 'b1')).toMatchObject(ORIGINAL)
+    expect(scheduleQueries()).toHaveLength(2)
+    const text = find(wrapper, 'move-error').text()
+    expect(text).toContain('該時段已被預約')
+    expect(text).toContain('2026-11-19 13:30–14:00')
+    expect(text).toContain('面試')
+    expect(text).toContain('Bob')
+    // 還不知道最新狀態，先不給開表單
+    expect(find(wrapper, 'move-form').exists()).toBe(false)
+    expect(find(wrapper, 'move-confirm').exists()).toBe(false)
+  })
+
+  it.each([
+    ['其他規則拒絕', { error: { detail: '超過會議室容量' }, response: { ok: false, status: 422 } }, '超過會議室容量'],
+    ['連線失敗', new TypeError('Failed to fetch'), ''],
+  ])('%s：回原位、重新載入，畫面是最新狀態', async (_name, response, message) => {
+    const wrapper = await dropAndConfirm(response, () => serve([item('b1', 'me'), item('b9', 'other', 'confirmed', '2026-11-18T01:00:00Z')]))
+    expect(find(wrapper, 'move-error').text()).toContain(message)
+    expect(find(wrapper, 'move-error').text()).not.toBe('')
+    expect(blockOf(wrapper, 'b1')).toMatchObject(ORIGINAL)
+    expect(blockOf(wrapper, 'b9')).not.toBeNull()
+    await find(wrapper, 'move-cancel').trigger('click')
+    expect(find(wrapper, 'modal').exists()).toBe(false)
+  })
+
+  it('重新載入也失敗時，對話框和 detail 還在，不提供改期表單', async () => {
+    const wrapper = await dropAndConfirm(overlap, () =>
+      get.mockResolvedValue({ error: { detail: '查詢失敗' }, response: { status: 500 } }),
+    )
+    expect(wrapper.find('.fc').exists()).toBe(false)
+    expect(find(wrapper, 'move-error').text()).toContain('該時段已被預約')
+    expect(find(wrapper, 'move-form').exists()).toBe(false)
+  })
+
+  it('重新載入後已經不能改期，不提供改期表單', async () => {
+    const wrapper = await dropAndConfirm(
+      { error: { detail: '預約已取消' }, response: { ok: false, status: 409 } },
+      () => serve([item('b1', 'me', 'cancelled')]),
+    )
+    expect(find(wrapper, 'move-error').text()).toContain('預約已取消')
+    expect(find(wrapper, 'move-form').exists()).toBe(false)
+  })
+
+  it('開改期表單：用原本的日期查預計人數，帶入剛拖的時段', async () => {
+    const wrapper = await dropAndConfirm(overlap)
+    await find(wrapper, 'move-form').trigger('click')
+    await flushPromises()
+    const query = get.mock.calls.find(([path]) => path === '/bookings/mine')![1].params.query
+    expect(query).toEqual({ from: '2026-11-20', to: '2026-11-21', page: 1, pageSize: 100 })
+    expect(find(wrapper, 'modal').exists()).toBe(false)
+    expect(value(wrapper, 'room')).toBe('r1')
+    expect(value(wrapper, 'subject')).toBe('主題 b1')
+    expect(value(wrapper, 'attendees')).toBe('7')
+    expect(value(wrapper, 'period-date')).toBe('2026-11-19')
+    expect(value(wrapper, 'period-start')).toBe('13:00')
+    expect(value(wrapper, 'period-end')).toBe('14:30')
+    // 從表單返回時程，不會再看到剛才的對話框
+    await find(wrapper, 'reschedule-back').trigger('click')
+    expect(find(wrapper, 'modal').exists()).toBe(false)
+  })
+
+  it('開改期表單查詢失敗時，在對話框顯示後端的 detail', async () => {
+    const wrapper = await dropAndConfirm(overlap)
+    get.mockResolvedValue({ error: { detail: '查詢失敗' }, response: { status: 500 } })
+    await find(wrapper, 'move-form').trigger('click')
+    await flushPromises()
+    expect(find(wrapper, 'move-error').text()).toBe('查詢失敗')
+    expect(wrapper.find('form').exists()).toBe(false)
+  })
+
+  it('開改期表單查詢回來前就關掉對話框，不會跳出表單', async () => {
+    const wrapper = await dropAndConfirm(overlap)
+    let respond: (value: unknown) => void = () => {}
+    get.mockReturnValue(new Promise((resolve) => (respond = resolve)))
+    await find(wrapper, 'move-form').trigger('click')
+    await find(wrapper, 'move-cancel').trigger('click')
+    respond({ data: { items: [mine('b1')] } })
+    await flushPromises()
+    expect(wrapper.find('form').exists()).toBe(false)
+  })
+})
+
 describe('會議室時程：狀態畫面', () => {
   it('沒有預約時週格線還在', async () => {
     const wrapper = await mountPage()

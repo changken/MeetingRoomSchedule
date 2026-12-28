@@ -109,11 +109,16 @@ const {
   start: startDragMove,
   close: closeDragMove,
   confirm: confirmDragMove,
+  canOpenForm,
+  openingForm,
+  openForm,
 } = useDragReschedule<ScheduleBooking>({
   items: () => items.value,
   canDrag: (b) => mode.value === 'week' && actionsFor(b).reschedule,
   roomOf: () => ({ id: roomId.value, name: schedule.data.value?.room?.name ?? '' }),
   reload: () => schedule.run(),
+  findMine,
+  openForm: startReschedule,
 })
 const events = computed(() => items.value.map((b) => bookingEvent(place(b))))
 
@@ -133,17 +138,21 @@ function book(start: Date, end: Date) {
   })
 }
 
-// 時程回應沒有預計人數，按改期才向我的預約端點拿當天那一筆完整資料
+// 時程回應沒有預計人數，要改期才向我的預約端點拿當天那一筆完整資料
+async function findMine(b: ScheduleBooking) {
+  const from = utcToTaipeiDate(b.start)
+  const result = await unwrap(
+    api.GET('/bookings/mine', { params: { query: { from, to: addDays(from, 1), page: 1, pageSize: 100 } } }),
+  )
+  return result.items?.find((x) => x.id === b.id) ?? null
+}
+
 async function reschedule(b: ScheduleBooking) {
   actionError.value = null
-  const from = utcToTaipeiDate(b.start)
   try {
-    const result = await unwrap(
-      api.GET('/bookings/mine', { params: { query: { from, to: addDays(from, 1), page: 1, pageSize: 100 } } }),
-    )
+    const found = await findMine(b)
     // 等待期間使用者關掉了 Modal 就不跳表單
     if (openId.value !== b.id) return
-    const found = result.items?.find((x) => x.id === b.id)
     if (found) {
       startReschedule(found)
     } else {
@@ -212,8 +221,11 @@ function cancelDisabled(b: ScheduleBooking): boolean {
       <DragRescheduleDialog
         v-if="dragMove && dragMove.phase !== 'done'"
         :move="dragMove"
+        :can-open-form="canOpenForm"
+        :opening-form="openingForm"
         @close="closeDragMove"
         @confirm="confirmDragMove"
+        @open-form="openForm"
       />
 
       <BookingDetailModal

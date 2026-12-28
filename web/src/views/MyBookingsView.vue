@@ -109,11 +109,16 @@ const {
   start: startDragMove,
   close: closeDragMove,
   confirm: confirmDragMove,
+  canOpenForm,
+  openingForm,
+  openForm,
 } = useDragReschedule<MyBooking>({
   items: () => items.value,
   canDrag: (b) => mode.value === 'week' && actionsFor(b).reschedule,
   roomOf: (b) => b.room,
   reload: () => list.run(),
+  findMine: async (b) => b,
+  openForm: startReschedule,
 })
 const events = computed(() =>
   (hideInactive.value ? items.value.filter((b) => isActive(b.status)) : items.value)
@@ -260,8 +265,11 @@ function go(delta: number) {
     <DragRescheduleDialog
       v-if="dragMove && dragMove.phase !== 'done'"
       :move="dragMove"
+      :can-open-form="canOpenForm"
+      :opening-form="openingForm"
       @close="closeDragMove"
       @confirm="confirmDragMove"
+      @open-form="openForm"
     />
 
     <CancelDialog

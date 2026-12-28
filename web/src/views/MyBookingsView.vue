@@ -10,10 +10,12 @@ import BookingDetailModal from '../components/BookingDetailModal.vue'
 import BookingReschedule from '../components/BookingReschedule.vue'
 import CalendarToolbar from '../components/CalendarToolbar.vue'
 import CancelDialog from '../components/CancelDialog.vue'
+import DragRescheduleDialog from '../components/DragRescheduleDialog.vue'
 import WeekCalendar from '../components/WeekCalendar.vue'
 import { useAsync } from '../composables/useAsync'
 import { useBookingActions } from '../composables/useBookingActions'
 import { useCalendarQuery } from '../composables/useCalendarQuery'
+import { useDragReschedule } from '../composables/useDragReschedule'
 import { isActive, statusLabel } from '../lib/bookingStatus'
 import { bookingEvent, weekRange } from '../lib/calendar'
 import { isRealDate } from '../lib/searchQuery'
@@ -100,10 +102,25 @@ watch(
 )
 
 const items = computed(() => list.data.value?.items ?? [])
+
+const {
+  move: dragMove,
+  place,
+  start: startDragMove,
+  close: closeDragMove,
+  confirm: confirmDragMove,
+} = useDragReschedule<MyBooking>({
+  items: () => items.value,
+  canDrag: (b) => mode.value === 'week' && actionsFor(b).reschedule,
+  roomOf: (b) => b.room,
+  reload: () => list.run(),
+})
 const events = computed(() =>
-  (hideInactive.value ? items.value.filter((b) => isActive(b.status)) : items.value).map((b) =>
-    bookingEvent({ id: b.id, subject: b.subject, roomName: b.room.name, status: b.status, start: b.start, end: b.end }),
-  ),
+  (hideInactive.value ? items.value.filter((b) => isActive(b.status)) : items.value)
+    .map(place)
+    .map(({ id, subject, room, status, start, end, draggable }) =>
+      bookingEvent({ id, subject, roomName: room.name, status, start, end, draggable }),
+    ),
 )
 
 function setFilterDate(name: 'from' | 'to', event: Event) {
@@ -161,6 +178,7 @@ function go(delta: number) {
         :events="events"
         :loading="list.loading.value"
         @open="open"
+        @move="startDragMove"
       />
       <AsyncState
         v-else
@@ -238,6 +256,13 @@ function go(delta: number) {
         />
       </template>
     </BookingDetailModal>
+
+    <DragRescheduleDialog
+      v-if="dragMove && dragMove.phase !== 'done'"
+      :move="dragMove"
+      @close="closeDragMove"
+      @confirm="confirmDragMove"
+    />
 
     <CancelDialog
       v-if="cancelling"

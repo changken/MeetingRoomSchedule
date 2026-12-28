@@ -6,6 +6,7 @@ import { api } from '../api/client'
 import { createAppRouter } from '../router'
 import { useSessionStore } from '../stores/session'
 import MyBookingsView from './MyBookingsView.vue'
+import { blockOf, dragBooking } from '../test/dragBooking'
 import { rules } from '../test/rules'
 
 vi.mock('../lib/supabase', () => ({ supabase: { auth: {} } }))
@@ -635,5 +636,46 @@ describe('我的預約：清單的日期篩選', () => {
     await wrapper.router.push('/rooms')
     await flushPromises()
     expect(bookingQueries()).toHaveLength(count)
+  })
+})
+
+describe('我的預約：拖拉既有 Booking 改期', () => {
+  const MOVED = { start: '2026-11-20T06:00:00.000Z', end: '2026-11-20T07:00:00.000Z' }
+
+  beforeEach(() => {
+    get.mockReset()
+    post.mockReset().mockResolvedValue({ response: { ok: true, status: 200 } })
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW })
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('只有已預約、還沒開始的拖得動', async () => {
+    respond([
+      booking(),
+      booking({ id: 'b2', status: 'checked_in' }),
+      booking({ id: 'b3', status: 'cancelled' }),
+      booking({ id: 'b4', status: 'released' }),
+      booking({ id: 'b5', start: '2026-11-20T00:55:00Z', end: '2026-11-20T02:00:00Z' }),
+    ])
+    const wrapper = await mountPage(WEEK_URL)
+    expect(['b1', 'b2', 'b3', 'b4', 'b5'].map((id) => blockOf(wrapper, id)?.editable)).toEqual([true, false, false, false, false])
+  })
+
+  it('確認後用這筆 Booking 自己的會議室送出，並重新載入', async () => {
+    respond([booking({ room: { id: 'r2', name: '小會議室' } })])
+    const wrapper = await mountPage(WEEK_URL)
+    await dragBooking(wrapper, 'b1', MOVED.start, MOVED.end)
+    const modal = wrapper.find('[data-testid="modal"]')
+    expect(modal.text()).toContain('小會議室')
+    expect(modal.find('[data-testid="move-from"]').text()).toBe('2026-11-20 11:00–12:00')
+    expect(modal.find('[data-testid="move-to"]').text()).toBe('2026-11-20 14:00–15:00')
+    await modal.find('[data-testid="move-confirm"]').trigger('click')
+    await flushPromises()
+    expect(post).toHaveBeenCalledExactlyOnceWith('/bookings/{id}/reschedule', {
+      params: { path: { id: 'b1' } },
+      body: { roomId: 'r2', ...MOVED, expectedAttendees: null },
+    })
+    expect(wrapper.find('[data-testid="modal"]').exists()).toBe(false)
+    expect(bookingQueries()).toHaveLength(2)
   })
 })

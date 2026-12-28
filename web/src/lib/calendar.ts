@@ -49,9 +49,11 @@ export interface CalendarBooking {
   start: string
   end: string
   mine?: boolean
+  // 能不能在週檢視拖移、拉上下緣改期
+  draggable?: boolean
 }
 
-export function bookingEvent({ id, subject, roomName, status, start, end, mine }: CalendarBooking): EventInput {
+export function bookingEvent({ id, subject, roomName, status, start, end, mine, draggable }: CalendarBooking): EventInput {
   const { colors, active } = statusInfo(status)
   const title = roomName ? `${roomName}・${subject}` : subject
   return {
@@ -60,6 +62,7 @@ export function bookingEvent({ id, subject, roomName, status, start, end, mine }
     title: mine ? `我的・${title}` : title,
     start,
     end,
+    editable: !!draggable,
     ...colors,
     classNames: [
       ...(active ? [] : ['text-decoration-line-through']),

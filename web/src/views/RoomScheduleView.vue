@@ -11,10 +11,12 @@ import BookingDetailModal from '../components/BookingDetailModal.vue'
 import BookingReschedule from '../components/BookingReschedule.vue'
 import CalendarToolbar from '../components/CalendarToolbar.vue'
 import CancelDialog from '../components/CancelDialog.vue'
+import DragRescheduleDialog from '../components/DragRescheduleDialog.vue'
 import WeekCalendar from '../components/WeekCalendar.vue'
 import { useAsync } from '../composables/useAsync'
 import { useBookingActions } from '../composables/useBookingActions'
 import { useCalendarQuery } from '../composables/useCalendarQuery'
+import { useDragReschedule } from '../composables/useDragReschedule'
 import { canCancel } from '../lib/bookingActions'
 import { bookingEvent, canSelect, weekRange } from '../lib/calendar'
 import { currentTime } from '../lib/clock'
@@ -100,7 +102,20 @@ const items = computed<ScheduleBooking[]>(() =>
     mine: item.organizer.id === session.me?.id,
   })),
 )
-const events = computed(() => items.value.map(bookingEvent))
+
+const {
+  move: dragMove,
+  place,
+  start: startDragMove,
+  close: closeDragMove,
+  confirm: confirmDragMove,
+} = useDragReschedule<ScheduleBooking>({
+  items: () => items.value,
+  canDrag: (b) => mode.value === 'week' && actionsFor(b).reschedule,
+  roomOf: () => ({ id: roomId.value, name: schedule.data.value?.room?.name ?? '' }),
+  reload: () => schedule.run(),
+})
+const events = computed(() => items.value.map((b) => bookingEvent(place(b))))
 
 // 拖拉空白時段只是幫忙帶值到建立預約，能不能預約仍由後端判斷
 function selectAllow(start: Date, end: Date): boolean {
@@ -191,6 +206,14 @@ function cancelDisabled(b: ScheduleBooking): boolean {
         :select-allow="selectAllow"
         @select="book"
         @open="open"
+        @move="startDragMove"
+      />
+
+      <DragRescheduleDialog
+        v-if="dragMove && dragMove.phase !== 'done'"
+        :move="dragMove"
+        @close="closeDragMove"
+        @confirm="confirmDragMove"
       />
 
       <BookingDetailModal

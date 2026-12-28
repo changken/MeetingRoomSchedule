@@ -7,6 +7,7 @@ import { api } from '../api/client'
 import { createAppRouter } from '../router'
 import { useSessionStore } from '../stores/session'
 import RoomScheduleView from './RoomScheduleView.vue'
+import { blockOf, dragBooking } from '../test/dragBooking'
 import { rules } from '../test/rules'
 
 vi.mock('../lib/supabase', () => ({ supabase: { auth: {} } }))
@@ -468,6 +469,183 @@ describe('會議室時程：拖拉空白時段', () => {
     expect(allow('10:00', '11:00')).toBe(true)
     expect(allow('08:00', '09:00')).toBe(false)
     expect(allow('10:00', '15:00')).toBe(false)
+  })
+})
+
+describe('會議室時程：拖拉既有 Booking 改期', () => {
+  const ORIGINAL = { start: '2026-11-20T01:00:00.000Z', end: '2026-11-20T02:30:00.000Z' }
+  // 週四 13:00–14:30
+  const MOVED = { start: '2026-11-19T05:00:00.000Z', end: '2026-11-19T06:30:00.000Z' }
+  const dialog = (wrapper: Awaited<ReturnType<typeof mountPage>>) => wrapper.find('[data-testid="modal"]')
+
+  async function drag(options: Parameters<typeof mountPage>[0] = {}) {
+    serve([item('b1', 'me')])
+    const wrapper = await mountPage(options)
+    await dragBooking(wrapper, 'b1', MOVED.start, MOVED.end)
+    return wrapper
+  }
+
+  it.each([
+    ['自己的、已預約、還沒開始', 'employee', 'me', 'confirmed', '2026-11-16T00:00:00+08:00', true],
+    ['別人的', 'employee', 'other', 'confirmed', '2026-11-16T00:00:00+08:00', false],
+    ['管理員看別人的', 'admin', 'other', 'confirmed', '2026-11-16T00:00:00+08:00', false],
+    ['已經開始', 'employee', 'me', 'confirmed', '2026-11-20T09:05:00+08:00', false],
+    ['已報到', 'employee', 'me', 'checked_in', '2026-11-20T08:55:00+08:00', false],
+  ])('能不能拖：%s', async (_name, role, organizerId, status, at, editable) => {
+    vi.setSystemTime(new Date(at))
+    serve([item('b1', organizerId, status)])
+    expect(blockOf(await mountPage({ role }), 'b1')?.editable).toBe(editable)
+  })
+
+  it('清單模式不能拖', async () => {
+    serve([item('b1', 'me')])
+    const wrapper = await mountPage({ url: '/rooms/r1/schedule?date=2026-11-20&view=list' })
+    expect(blockOf(wrapper, 'b1')?.editable).toBe(false)
+  })
+
+  it('上緣和下緣都能拉，不合法的位置放不下去，但重疊不擋', async () => {
+    serve([item('b1', 'me')])
+    const wrapper = await mountPage()
+    const options = wrapper.findComponent(FullCalendar).props('options')!
+    expect(options.eventResizableFromStart).toBe(true)
+    expect(options.eventOverlap).toBeUndefined()
+    const allow = (start: string, end: string) =>
+      options.eventAllow!({ start: new Date(start), end: new Date(end) } as never, null)
+    expect(allow('2026-11-20T10:00:00+08:00', '2026-11-20T11:00:00+08:00')).toBe(true)
+    expect(allow('2026-11-20T10:00:00+08:00', '2026-11-20T15:00:00+08:00')).toBe(false)
+    expect(allow('2026-11-15T10:00:00+08:00', '2026-11-15T11:00:00+08:00')).toBe(false)
+  })
+
+  it.each(['eventDrop', 'eventResize'] as const)('%s 後先顯示原時段和新時段，還沒送出', async (handler) => {
+    serve([item('b1', 'me')])
+    const wrapper = await mountPage()
+    await dragBooking(wrapper, 'b1', MOVED.start, MOVED.end, handler)
+    const text = dialog(wrapper).text()
+    expect(text).toContain('主題 b1')
+    expect(text).toContain('大會議室')
+    expect(wrapper.find('[data-testid="move-from"]').text()).toBe('2026-11-20 09:00–10:30')
+    expect(wrapper.find('[data-testid="move-to"]').text()).toBe('2026-11-19 13:00–14:30')
+    expect(blockOf(wrapper, 'b1')).toMatchObject(MOVED)
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it.each(['move-cancel', 'modal-close', 'esc', 'backdrop'])('用 %s 關閉時方塊回原位，沒有請求', async (how) => {
+    const wrapper = await drag()
+    if (how === 'esc') await dialog(wrapper).trigger('keydown', { key: 'Escape' })
+    else if (how === 'backdrop') await dialog(wrapper).trigger('click')
+    else await wrapper.find(`[data-testid="${how}"]`).trigger('click')
+    await flushPromises()
+    expect(dialog(wrapper).exists()).toBe(false)
+    expect(blockOf(wrapper, 'b1')).toMatchObject(ORIGINAL)
+    expect(post).not.toHaveBeenCalled()
+    expect(scheduleQueries()).toHaveLength(1)
+  })
+
+  it('確認後送出新時段、不帶預計人數，成功就關閉並重新載入', async () => {
+    const wrapper = await drag()
+    let respond: (value: unknown) => void = () => {}
+    get.mockImplementation((path: string) =>
+      path === '/rooms' ? Promise.resolve({ data: [room] }) : new Promise((resolve) => (respond = resolve)),
+    )
+    await wrapper.find('[data-testid="move-confirm"]').trigger('click')
+    await flushPromises()
+    expect(post).toHaveBeenCalledExactlyOnceWith('/bookings/{id}/reschedule', {
+      params: { path: { id: 'b1' } },
+      body: { roomId: 'r1', ...MOVED, expectedAttendees: null },
+    })
+    expect(dialog(wrapper).exists()).toBe(false)
+    // 重新載入回來之前，方塊留在新位置，不閃回原位
+    expect(blockOf(wrapper, 'b1')).toMatchObject(MOVED)
+    respond({ data: [item('b1', 'me', 'confirmed', MOVED.start)] })
+    await flushPromises()
+    expect(blockOf(wrapper, 'b1')).toMatchObject(MOVED)
+    expect(scheduleQueries()).toHaveLength(2)
+    expect(get.mock.calls.some(([path]) => path === '/bookings/mine')).toBe(false)
+  })
+
+  it('送出中按鈕停用、關不掉', async () => {
+    const wrapper = await drag()
+    post.mockReturnValue(new Promise(() => {}))
+    await wrapper.find('[data-testid="move-confirm"]').trigger('click')
+    for (const id of ['move-confirm', 'move-cancel'])
+      expect(wrapper.find(`[data-testid="${id}"]`).attributes('disabled')).toBeDefined()
+    await wrapper.find('[data-testid="modal-close"]').trigger('click')
+    expect(dialog(wrapper).exists()).toBe(true)
+    expect(blockOf(wrapper, 'b1')).toMatchObject(MOVED)
+  })
+
+  it('「現在」更新、別筆變成不能拖時，等待確認的方塊留在新位置', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date('2026-11-18T08:59:50+08:00') })
+    // b2 在週三 09:00 開始，下一次更新就過了開始時間
+    serve([item('b1', 'me'), item('b2', 'me', 'confirmed', '2026-11-18T01:00:00Z')])
+    const wrapper = await mountPage()
+    await dragBooking(wrapper, 'b1', MOVED.start, MOVED.end)
+    expect(blockOf(wrapper, 'b2')?.editable).toBe(true)
+    vi.advanceTimersByTime(30_000)
+    await flushPromises()
+    expect(blockOf(wrapper, 'b2')?.editable).toBe(false)
+    expect(blockOf(wrapper, 'b1')).toMatchObject(MOVED)
+    expect(dialog(wrapper).exists()).toBe(true)
+  })
+
+  it('拖到一半時「現在」更新不重算事件，放開後才更新', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date('2026-11-18T08:59:50+08:00') })
+    serve([item('b1', 'me'), item('b2', 'me', 'confirmed', '2026-11-18T01:00:00Z')])
+    const wrapper = await mountPage()
+    const options = () => wrapper.findComponent(FullCalendar).props('options')!
+    options().eventDragStart!({} as never)
+    vi.advanceTimersByTime(30_000)
+    await flushPromises()
+    expect(blockOf(wrapper, 'b2')?.editable).toBe(true)
+    options().eventDragStop!({} as never)
+    await flushPromises()
+    expect(blockOf(wrapper, 'b2')?.editable).toBe(false)
+  })
+
+  it('等待確認時換週，對話框收掉、不送請求', async () => {
+    const wrapper = await drag()
+    await wrapper.router.push('/rooms/r1/schedule?date=2026-11-27&view=week')
+    await flushPromises()
+    expect(dialog(wrapper).exists()).toBe(false)
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('等待確認時在同一週內換日期，方塊回原位', async () => {
+    const wrapper = await drag()
+    await wrapper.router.push('/rooms/r1/schedule?date=2026-11-19&view=week')
+    await flushPromises()
+    expect(dialog(wrapper).exists()).toBe(false)
+    expect(blockOf(wrapper, 'b1')).toMatchObject(ORIGINAL)
+  })
+
+  it.each([
+    ['成功', { response: { ok: true, status: 200 } }],
+    ['被擋下', { error: { detail: '該時段已被預約' }, response: { ok: false, status: 409 } }],
+  ])('送出中換週：對話框收掉，回應%s後重新載入，不再跳出來', async (_name, response) => {
+    const wrapper = await drag()
+    let respond: (value: unknown) => void = () => {}
+    post.mockReturnValue(new Promise((resolve) => (respond = resolve)))
+    await wrapper.find('[data-testid="move-confirm"]').trigger('click')
+    await wrapper.router.push('/rooms/r1/schedule?date=2026-11-27&view=week')
+    await flushPromises()
+    expect(dialog(wrapper).exists()).toBe(false)
+    expect(scheduleQueries()).toHaveLength(2)
+    respond(response)
+    await flushPromises()
+    expect(dialog(wrapper).exists()).toBe(false)
+    expect(scheduleQueries()).toHaveLength(3)
+    expect(scheduleQueries().at(-1)).toEqual({ from: '2026-11-23', to: '2026-11-30' })
+  })
+
+  it('送出中離開行事曆，回應回來不再查時程', async () => {
+    const wrapper = await drag()
+    let respond: (value: unknown) => void = () => {}
+    post.mockReturnValue(new Promise((resolve) => (respond = resolve)))
+    await wrapper.find('[data-testid="move-confirm"]').trigger('click')
+    wrapper.unmount()
+    respond({ response: { ok: true, status: 200 } })
+    await flushPromises()
+    expect(scheduleQueries()).toHaveLength(1)
   })
 })
 
